@@ -1,0 +1,147 @@
+import { translate } from './i18n.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,allTasks } from './model.js';
+import { icon } from './icons.js';
+import { shell,canvasView,notesView,boardView,overviewView,button } from './views.js';
+import { mountCanvas } from './canvas.js';
+import { openDialog,nodeFields,projectFields } from './dialogs.js';
+
+const loaded=loadState(localStorage);
+let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport;
+const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
+const t=key=>translate(state.lang,key);
+const project=()=>state.projects.find(p=>p.id===state.activeProject);
+const node=id=>project().nodes.find(n=>n.id===id);
+const dialog=()=>document.querySelector('#editor');
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Dash — ${t('workspace')}`;}
+systemTheme.addEventListener('change',applyTheme);
+function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(state));ui.storageError=false;}catch{ui.storageError=true;toast(t('storageError'));}applyTheme();}
+function mutate(fn,redraw=true){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();fn();project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
+function toast(message,undo=false){clearTimeout(toastTimer);const el=document.querySelector('#toast');el.innerHTML=`${icon('check')}<span>${esc(message)}</span>${undo?`<button data-action="undo">${t('undo')}</button>`:''}`;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
+function render(){
+ canvasApi.destroy?.();applyTheme();document.querySelector('#app').innerHTML=shell(state,ui,t);syncSidebar();document.querySelector('.header-actions [data-action="add-menu"]').setAttribute('aria-label',t('newCard'));renderView();
+}
+function syncSidebar(){const mobile=matchMedia('(max-width:760px)').matches;document.querySelector('.sidebar').inert=mobile&&!ui.mobileSidebar;document.querySelector('.main').inert=mobile&&ui.mobileSidebar;document.querySelector('.topbar [data-action="sidebar"]').setAttribute('aria-expanded',String(ui.mobileSidebar));}
+matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
+function renderView(){
+  canvasApi.destroy?.();const p=project(),view=document.querySelector('#view');
+  view.innerHTML=ui.view==='canvas'?canvasView(p,ui,t):ui.view==='notes'?notesView(p,ui,t):ui.view==='tasks'?boardView(p,ui,t):overviewView(state,p,ui,t);
+  if(ui.view==='canvas'){
+    canvasApi=mountCanvas({project:p,ui,onSave:()=>{p.updatedAt=new Date().toISOString();persist();},onSelect:selectNode,onEdit:editNode,onConnect:connectNode,onRemoveEdge:id=>{mutate(()=>p.edges=p.edges.filter(e=>e.id!==id));toast(t('deleted'),true);}});
+    filterCanvas();
+  }else canvasApi={};
+  if(ui.view==='tasks')bindBoard();
+}
+function selectNode(id){ui.selected=id;document.querySelectorAll('.canvas-card').forEach(el=>el.classList.toggle('selected',el.dataset.id===id));canvasApi.drawEdges?.();}
+function connectNode(id){if(!ui.connectFrom){ui.connectFrom=id;selectNode(id);return;}if(ui.connectFrom===id){ui.connectFrom=null;return;}const from=ui.connectFrom;ui.connectFrom=null;
+  if(project().edges.some(e=>e.from===from&&e.to===id||e.from===id&&e.to===from)){toast(t('duplicateLink'));return;}
+  mutate(()=>project().edges.push({id:uid(),from,to:id}));toast(t('connectedToast'));
+}
+function filterCanvas(){const query=ui.search.toLocaleLowerCase();let matches=0;document.querySelectorAll('.canvas-card').forEach(el=>{const n=node(el.dataset.id),match=JSON.stringify(n).toLocaleLowerCase().includes(query);el.classList.toggle('search-dimmed',!!query&&!match);if(match)matches++;});const old=document.querySelector('.canvas-search-status');old?.remove();if(query){const div=document.createElement('div');div.className='canvas-search-status';div.textContent=matches?`${matches} ${t('cards')}`:t('noResults');document.querySelector('#canvas-viewport').append(div);}}
+function navigate(view){ui.view=view;ui.search='';ui.mobileSidebar=false;ui.tool='select';ui.connectFrom=null;render();}
+function switchProject(id){state.activeProject=id;ui.camera={x:0,y:0,zoom:1,initialized:false};ui.selected=null;ui.search='';ui.mobileSidebar=false;ui.view='canvas';persist();render();}
+function closeDialog(){dialog().close();}
+function freePosition(center){
+  const heights=new Map([...document.querySelectorAll('.canvas-card')].map(el=>[el.dataset.id,el.offsetHeight]));
+  for(let ring=0;ring<12;ring++)for(let dy=-ring;dy<=ring;dy++)for(let dx=-ring;dx<=ring;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==ring)continue;
+    const x=center.x+dx*340,y=center.y+dy*280;
+    if(!project().nodes.some(n=>x<n.x+n.width+24&&x+324>n.x&&y<n.y+(heights.get(n.id)||250)+24&&y+274>n.y))return {x,y};
+  }
+  return {x:center.x+450,y:center.y+450};
+}
+function confirmAction(title,text,action,label=t('delete')){openDialog({title,body:`<p class="confirm-copy">${esc(text)}</p>`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="danger-button">${esc(label)}</button>`,onSubmit:()=>{closeDialog();action();},t});}
+function editNode(id,newType){
+  const current=id?node(id):null;if(id&&!current)return;
+  const center=freePosition(canvasApi.center?.()||{x:400,y:250});const n=current||createNode(newType,t(newType==='tasks'?'taskList':newType==='links'?'linkList':newType==='tags'?'tagList':newType),center.x,center.y);
+  const connections=project().edges.filter(e=>e.from===n.id||e.to===n.id).map(e=>node(e.from===n.id?e.to:e.from)).filter(Boolean);
+  openDialog({title:current?t('edit'):t('newCard'),subtitle:current?`${t('connected')}: ${connections.map(n=>n.title).join(', ')||t('noLinks')}`:'',body:nodeFields(n,t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-node" data-id="${esc(id)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}${icon('arrow')}</button></div>`,t,onSubmit:form=>{
+    const title=form.get('title').trim();if(!title){dialog().querySelector('[name="title"]').setCustomValidity(t('nameRequired'));dialog().querySelector('form').reportValidity();return;}
+    const values={title,tags:[...new Set(form.get('tags').split(',').map(t=>t.trim()).filter(Boolean))].slice(0,100).map(t=>t.slice(0,100)),updatedAt:new Date().toISOString()};
+    if(['note','project'].includes(n.type))values.body=form.get('body');
+    if(n.type==='tasks')values.items=reconcileTasks(form.get('items'),n.items).slice(0,1000).map(i=>({...i,text:i.text.slice(0,1000)}));
+    if(n.type==='links'){
+      const rows=form.get('links').split('\n').map(x=>x.trim()).filter(Boolean);const links=rows.map(row=>{const split=row.indexOf('|');return {title:(split<0?row:row.slice(0,split)).trim(),url:(split<0?row:row.slice(split+1)).trim()};});
+      if(links.some(l=>!safeUrl(l.url))){const input=dialog().querySelector('[name="links"]');input.setCustomValidity('https://example.com');input.reportValidity();return;}values.links=links.slice(0,100).map(l=>({title:l.title.slice(0,500),url:l.url.slice(0,2000)}));
+    }
+    closeDialog();mutate(()=>{if(current)Object.assign(current,values);else project().nodes.push({...n,...values});ui.selected=n.id;});if(!current)canvasApi.focus?.(n.id);toast(t(current?'saved':'added'));
+  }});
+}
+function editProject(id){const current=state.projects.find(p=>p.id===id),p=current||{name:'',description:'',color:'#8b6cef'};
+  openDialog({title:t(current?'editProject':'newProject'),body:projectFields(p,t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-project" data-id="${esc(id)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}${icon('arrow')}</button></div>`,t,onSubmit:form=>{
+    const name=form.get('name').trim();if(!name)return;
+    closeDialog();mutate(()=>{if(current){Object.assign(current,{name,description:form.get('description'),color:form.get('color')});}else{const id=uid(),center=createNode('project',name,410,230);center.body=form.get('description');state.projects.push({id,name,description:center.body,color:form.get('color'),updatedAt:new Date().toISOString(),nodes:[center],edges:[]});state.activeProject=id;ui.camera.initialized=false;ui.view='canvas';}});toast(t(current?'saved':'created'));
+  }});
+}
+function quickTask(status='todo',id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
+  openDialog({title:t(current?'edit':'quickTask'),body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label><label>${t('status')}<select name="status">${['todo','doing','done'].map(s=>`<option value="${s}" ${(current?.status||status)===s?'selected':''}>${t(s)}</option>`).join('')}</select></label>`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
+    const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){Object.assign(current,{text,status:form.get('status')});}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}target.items.push({id:uid(),text,status:form.get('status')});}});toast(t('saved'));
+  }});
+}
+function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;}
+const menuItem=(action,ic,label,sub='',extra='')=>`<button data-action="${action}" ${extra}>${icon(ic)}<span><strong>${esc(label)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
+function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</div>${[['note','note','note'],['tasks','check','taskList'],['links','link','linkList'],['tags','tag','tagList'],['chart','chart','chart']].map(([type,ic,label])=>menuItem(`new-${type}`,ic,t(label))).join('')}`,anchor);}
+function settingsMenu(anchor){popover(`<div class="menu-caption">DASH · ${t('settings')}</div>${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>${menuItem('export','download',t('export'),t('exportHint'))}${menuItem('import','upload',t('import'),t('importHint'))}<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`,anchor);}
+function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`dash-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
+function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui.camera.initialized=false;persist();render();toast(t('saved'));}
+function setTaskStatus(nodeId,id,status){mutate(()=>{const n=node(nodeId),item=n?.items.find(i=>i.id===id);if(item)item.status=status;});}
+function bindBoard(){let dragged;
+ document.querySelectorAll('.kanban-card').forEach(el=>{el.addEventListener('dragstart',e=>{dragged={id:el.dataset.taskId,nodeId:el.dataset.node};e.dataTransfer.setData('text/plain',JSON.stringify(dragged));e.dataTransfer.effectAllowed='move';el.classList.add('being-dragged');});el.addEventListener('dragend',()=>{dragged=null;el.classList.remove('being-dragged');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});});
+ document.querySelectorAll('.kanban-column').forEach(col=>{col.addEventListener('dragover',e=>{if(dragged){e.preventDefault();col.classList.add('drag-over');}});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('drag-over');});col.addEventListener('drop',e=>{e.preventDefault();if(dragged)setTaskStatus(dragged.nodeId,dragged.id,col.dataset.status);});});
+}
+document.addEventListener('click',e=>{
+ const target=e.target.closest('[data-action]');if(!target){if(!e.target.closest('.popover-menu'))document.querySelector('#popover').innerHTML='';return;}
+ e.preventDefault();const a=target.dataset.action,id=target.dataset.id;document.querySelector('#popover').innerHTML='';
+ if(a.startsWith('new-')&&['note','tasks','links','tags','chart'].includes(a.slice(4))){editNode(null,a.slice(4));return;}
+ switch(a){
+  case 'navigate':navigate(target.dataset.view);break;
+  case 'sidebar':ui.mobileSidebar=!ui.mobileSidebar;document.querySelector('.sidebar').classList.toggle('mobile-open',ui.mobileSidebar);document.querySelector('.sidebar-scrim').classList.toggle('visible',ui.mobileSidebar);syncSidebar();document.querySelector(ui.mobileSidebar?'.sidebar .brand':'.topbar [data-action="sidebar"]').focus();break;
+  case 'switch-project':switchProject(id);break;
+  case 'projects-menu':popover(`<div class="menu-caption">${t('selectProject')}</div>${state.projects.map(p=>menuItem('switch-project','folder',p.name,'',`data-id="${esc(p.id)}"`)).join('')}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,target);break;
+  case 'language':state.lang=target.dataset.value;persist();render();break;
+  case 'theme':state.theme=target.dataset.value;persist();render();break;
+  case 'edit-node':editNode(id);break;
+  case 'new-project':editProject();break;
+  case 'edit-project':editProject(id);break;
+  case 'delete-project':if(state.projects.length===1){toast(t('lastProject'));break;}confirmAction(t('deleteProject'),t('deleteProjectConfirm'),()=>{mutate(()=>{state.projects=state.projects.filter(p=>p.id!==id);state.activeProject=state.projects[0].id;ui.camera.initialized=false;});toast(t('deleted'),true);});break;
+  case 'delete-node':confirmAction(t('delete'),t('deleteConfirm'),()=>{mutate(()=>{project().nodes=project().nodes.filter(n=>n.id!==id);project().edges=project().edges.filter(e=>e.from!==id&&e.to!==id);ui.selected=null;});toast(t('deleted'),true);});break;
+  case 'delete-task':closeDialog();mutate(()=>node(target.dataset.node).items=node(target.dataset.node).items.filter(i=>i.id!==id));toast(t('deleted'),true);break;
+  case 'quick-task':quickTask(target.dataset.status);break;
+  case 'edit-task':quickTask(null,id,target.dataset.node);break;
+  case 'close-dialog':closeDialog();break;
+  case 'add-menu':addMenu(target);break;
+  case 'settings':settingsMenu(target);break;
+  case 'tool-select':ui.tool='select';ui.connectFrom=null;renderView();break;
+  case 'tool-connect':ui.tool=ui.tool==='connect'?'select':'connect';ui.connectFrom=null;renderView();break;
+  case 'zoom-in':canvasApi.zoom?.(.1);break;
+  case 'zoom-out':canvasApi.zoom?.(-.1);break;
+  case 'fit':canvasApi.fit?.();break;
+  case 'clear-search':ui.search='';document.querySelector('#search').value='';renderView();break;
+  case 'export':exportData();break;
+  case 'import':document.querySelector('#import-file').click();break;
+  case 'undo':undo();break;
+  case 'help':openDialog({title:t('help'),body:`<div class="help-visual">${icon('canvas')}<span>Dash</span></div><p class="help-copy">${t('helpText')}</p><div class="help-shortcuts"><kbd>Ctrl / ⌘ + K</kbd><kbd>Esc</kbd><kbd>Delete</kbd></div>`,footer:`<button type="button" class="primary-button" data-action="close-dialog">${t('done')}</button>`,t});break;
+ }
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='search'){clearTimeout(searchTimer);ui.search=e.target.value;searchTimer=setTimeout(()=>ui.view==='canvas'?filterCanvas():renderView(),100);}
+ if(e.target.validity?.customError)e.target.setCustomValidity('');
+});
+document.addEventListener('change',e=>{
+ if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item)setTaskStatus(e.target.dataset.node,item.id,e.target.checked?'done':'todo');}
+ if(e.target.dataset.taskStatus)setTaskStatus(e.target.dataset.node,e.target.dataset.taskStatus,e.target.value);
+});
+document.querySelector('#import-file').addEventListener('change',async e=>{
+ try{const file=e.target.files[0];if(!file)return;if(file.size>15*1024*1024)throw Error();const data=JSON.parse(await file.text());if(!validateState(data))throw Error();pendingImport=data;confirmAction(t('import'),t('importConfirm'),()=>{mutate(()=>{state=pendingImport;ui.camera.initialized=false;ui.search='';ui.selected=null;});pendingImport=null;toast(t('imported'));},t('replace'));}
+ catch{toast(t('invalidImport'));}finally{e.target.value='';}
+});
+document.addEventListener('keydown',e=>{
+ const editing=e.target.closest('input,textarea,select,[contenteditable="true"]');
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog().open){e.preventDefault();document.querySelector('#search')?.focus();return;}
+ if(e.key==='Escape'){if(ui.mobileSidebar){ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();document.querySelector('.topbar [data-action="sidebar"]').focus();}ui.tool='select';ui.connectFrom=null;selectNode(null);document.querySelector('#popover').innerHTML='';if(ui.view==='canvas'&&!dialog().open)renderView();}
+ if(editing||dialog().open)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
+ if((e.key==='Delete'||e.key==='Backspace')&&ui.selected&&ui.view==='canvas'){e.preventDefault();const id=ui.selected;confirmAction(t('delete'),t('deleteConfirm'),()=>{mutate(()=>{project().nodes=project().nodes.filter(n=>n.id!==id);project().edges=project().edges.filter(e=>e.from!==id&&e.to!==id);ui.selected=null;});toast(t('deleted'),true);});}
+});
+render();
+if(loaded.error)toast(t('storageError'));
