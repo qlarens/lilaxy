@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
-import { esc } from './model.js';
-import { typeIcons, button } from './views.js';
+import { esc, boardIcons, boardColors } from './model.js';
+import { typeIcons, button, boardMark } from './views.js';
 export function openDialog({title,subtitle='',body,footer='',onSubmit,t,danger=false}) {
   const dialog=document.querySelector('#editor'),previous=document.activeElement;
   dialog.innerHTML=`<form id="editor-form"><div class="dialog-top"><span class="dialog-brand">${icon('canvas')} DASH</span>${button('close-dialog','close',t('close'))}</div><h2>${esc(title)}</h2>${subtitle?`<p class="dialog-subtitle">${esc(subtitle)}</p>`:''}<div class="dialog-body">${body}</div><div class="dialog-footer">${footer||`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="${danger?'danger-button':'primary-button'}">${t('save')}${icon('arrow')}</button>`}</div></form>`;
@@ -15,3 +15,8 @@ export function nodeFields(n,t) {
   return `<div class="editor-type">${icon(typeIcons[n.type])}${t(n.type==='tasks'?'taskList':n.type==='links'?'linkList':n.type==='tags'?'tagList':n.type)}</div><label>${t('title')}<input name="title" value="${esc(n.title)}" maxlength="200" required autofocus autocomplete="off"/></label>${content}<label>${t('tags')}<input name="tags" value="${esc(n.tags.join(', '))}" maxlength="2000" placeholder="${esc(t('tags'))}"/></label>`;
 }
 export const projectFields=(p,t)=>`<label>${t('projectName')}<input name="name" value="${esc(p.name||'')}" maxlength="200" required autofocus autocomplete="off"/></label><label>${t('description')}<textarea name="description" rows="3" maxlength="20000">${esc(p.description||'')}</textarea></label><label>${t('palette')}<input type="color" name="color" value="${p.color||'#8b6cef'}"/></label>`;
+export function boardFields(board,t) {
+  const iconLabels=['noBoardIcon','boardIconGrid','boardIconFolder','boardIconCheck','boardIconNote','boardIconSpark','boardIconTag','boardIconClock','boardIconHome'];
+  const colorLabels=['boardColorGray','boardColorPurple','boardColorBlue','boardColorGreen','boardColorYellow','boardColorOrange','boardColorRed','boardColorPink'];
+  return `<label>${t('boardName')}<input name="name" value="${esc(board.name)}" maxlength="200" required autofocus autocomplete="off"/></label><fieldset class="board-picker"><legend>${t('boardIcon')}</legend><div class="board-icon-choices">${boardIcons.map((name,i)=>`<label class="board-choice-label" title="${t(iconLabels[i])}"><input type="radio" name="icon" value="${name}" ${name===board.icon?'checked':''} aria-label="${t(iconLabels[i])}"/><span class="board-icon-choice">${name?icon(name):'<i class="board-dot"></i>'}</span></label>`).join('')}</div></fieldset><fieldset class="board-picker"><legend>${t('boardColor')}</legend><div class="board-color-choices">${boardColors.map((color,i)=>`<label class="board-choice-label" title="${t(colorLabels[i])}"><input type="radio" name="color" value="${color}" ${color===board.color?'checked':''} aria-label="${t(colorLabels[i])}"/><span class="board-color-choice" style="--swatch:${color}"></span></label>`).join('')}</div></fieldset><p class="column-hint">${t('boardAppearanceHint')}</p><div class="board-preview" aria-label="${t('boardPreview')}">${boardMark(board)}<span>${esc(board.name||t('newBoard'))}</span></div>`;
+}

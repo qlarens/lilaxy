@@ -8,19 +8,42 @@ const columnNames = {
   uk:{todo:'Заплановано',doing:'У роботі',done:'Готово'},
   en:{todo:'Planned',doing:'In progress',done:'Done'}
 };
+export const boardIcons = ['', 'grid', 'folder', 'check', 'note', 'spark', 'tag', 'clock', 'home'];
+export const boardColors = ['#9c9db4','#a78bfa','#60a5fa','#34d399','#fbbf24','#fb923c','#f87171','#f472b6'];
+const defaultBoardNames={ru:'Основная доска',uk:'Основна дошка',en:'Main board'};
+export const activeBoard = project => project.boards?.find(b=>b.id===project.activeBoard)||project.boards?.[0];
+export const boardColumns = (project,boardId=activeBoard(project)?.id) => project.columns.filter(c=>(c.boardId||project.activeBoard)===boardId);
+export function createBoard(name,icon='',color=boardColors[0]) {
+  if(typeof name!=='string'||!name.trim()||name.trim().length>200||!boardIcons.includes(icon)||!boardColors.includes(color))return null;
+  return {id:uid(),name:name.trim(),icon,color};
+}
+export function addBoard(project,name,icon='',color=boardColors[0],lang='ru') {
+  const board=createBoard(name,icon,color);if(!board)return null;
+  project.boards.push(board);project.activeBoard=board.id;
+  project.columns.push(...Object.values(columnNames[lang]||columnNames.ru).map(name=>createColumn(name,board.id)));
+  return board;
+}
+export function updateBoard(project,id,name,icon,color) {
+  const board=project.boards.find(b=>b.id===id);
+  if(!board||typeof name!=='string'||!name.trim()||name.trim().length>200||!boardIcons.includes(icon)||!boardColors.includes(color))return false;
+  Object.assign(board,{name:name.trim(),icon,color});return true;
+}
 export function columnStatus(name) {
   const normalized=name.trim().toLocaleLowerCase();
   return ['todo','doing','done'].find(status=>Object.values(columnNames).some(names=>names[status].toLocaleLowerCase()===normalized)) || null;
 }
-export const createColumn = name => ({id:uid(),name:name.trim().slice(0,200)});
-export function statusColumn(project,status,lang='ru') {
-  let column=project.columns.find(c=>columnStatus(c.name)===status);
-  if(!column){column=createColumn((columnNames[lang]||columnNames.ru)[status]);project.columns.push(column);}
+export const createColumn = (name,boardId) => ({id:uid(),name:name.trim().slice(0,200),...(boardId?{boardId}:{})});
+export function statusColumn(project,status,lang='ru',boardId=project.activeBoard) {
+  let column=boardColumns(project,boardId).find(c=>columnStatus(c.name)===status);
+  if(!column){column=createColumn((columnNames[lang]||columnNames.ru)[status],boardId);project.columns.push(column);}
   return column;
 }
 export function normalizeBoards(state) {
   for(const p of state.projects){
-    p.columns ??= Object.values(columnNames[state.lang]||columnNames.ru).map(createColumn);
+    p.boards ??= [createBoard(defaultBoardNames[state.lang]||defaultBoardNames.ru)];
+    if(!p.boards.some(b=>b.id===p.activeBoard))p.activeBoard=p.boards[0].id;
+    p.columns ??= Object.values(columnNames[state.lang]||columnNames.ru).map(name=>createColumn(name,p.activeBoard));
+    for(const column of p.columns)column.boardId ??= p.activeBoard;
     for(const n of p.nodes.filter(n=>n.type==='tasks'))for(const item of n.items){
       const column=p.columns.find(c=>c.id===item.columnId)||statusColumn(p,item.status,state.lang);
       item.columnId=column.id;
@@ -46,14 +69,15 @@ export function renameColumn(project,columnId,name) {
   return true;
 }
 export function deleteColumn(project,columnId,targetId,replacementName) {
-  if(!project.columns.some(c=>c.id===columnId))return false;
+  const source=project.columns.find(c=>c.id===columnId);if(!source)return false;
+  const boardId=source.boardId||project.activeBoard;
   const tasks=allTasks(project).filter(item=>item.columnId===columnId);
   let target;
   if(tasks.length){
-    target=project.columns.find(c=>c.id===targetId&&c.id!==columnId);
+    target=boardColumns(project,boardId).find(c=>c.id===targetId&&c.id!==columnId);
     if(!target){
-      if(project.columns.length!==1||targetId||typeof replacementName!=='string'||!replacementName.trim()||replacementName.trim().length>200)return false;
-      target=createColumn(replacementName);project.columns.push(target);
+      if(boardColumns(project,boardId).length!==1||targetId||typeof replacementName!=='string'||!replacementName.trim()||replacementName.trim().length>200)return false;
+      target=createColumn(replacementName,boardId);project.columns.push(target);
     }
     for(const item of tasks)moveTask(project,item.nodeId,item.id,target.id);
   }
@@ -84,10 +108,16 @@ export function validateState(s) {
   const projectIds=new Set();
   for(const p of s.projects) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
+    const boardIds=new Set();
+    if(p.boards!==undefined){
+      if(!Array.isArray(p.boards)||!p.boards.length)return false;
+      for(const b of p.boards){if(!b||!string(b.id,100)||!b.id||boardIds.has(b.id)||!string(b.name,200)||!b.name.trim()||!boardIcons.includes(b.icon)||!boardColors.includes(b.color))return false;boardIds.add(b.id);}
+      if(!boardIds.has(p.activeBoard))return false;
+    }else if(p.activeBoard!==undefined)return false;
     const columnIds=new Set();
     if(p.columns!==undefined){
       if(!Array.isArray(p.columns))return false;
-      for(const c of p.columns){if(!c||!string(c.id,100)||!c.id||columnIds.has(c.id)||!string(c.name,200)||!c.name.trim())return false;columnIds.add(c.id);}
+      for(const c of p.columns){if(!c||!string(c.id,100)||!c.id||columnIds.has(c.id)||!string(c.name,200)||!c.name.trim()||(c.boardId!==undefined&&!boardIds.has(c.boardId)))return false;columnIds.add(c.id);}
     }
     projectIds.add(p.id); const ids=new Set();
     for(const n of p.nodes) {

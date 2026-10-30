@@ -37,3 +37,38 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 .column-hint,.column-behavior{font-size:12px;line-height:1.8;color:var(--muted);margin:0}
 .column-behavior{padding:12px 14px;background:var(--accent-faint);border-radius:7px;color:var(--text)}
 @media(max-width:760px){.board-actions{align-items:flex-start;gap:10px}.board-actions>span{font-size:9px;max-width:160px}.board-actions>.secondary-button{font-size:10px;padding:9px}.kanban{gap:14px}.kanban-column{flex:0 0 260px}}
+
+/* Boards and their appearance controls. */
+.boards-workspace{height:100%;display:flex;flex-direction:column;min-width:0}
+.boards-navigation{display:flex;align-items:center;gap:16px;padding:14px 30px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;min-width:0}
+.board-tabs{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:auto;padding:3px}
+.board-tab{display:flex;align-items:center;gap:9px;flex-shrink:0;padding:10px 13px;border:1px solid transparent;border-radius:7px;color:var(--muted);font-size:11px;max-width:240px}
+.board-tab>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-tab:hover{background:var(--accent-faint);color:var(--text)}
+.board-tab.active{border-color:var(--border);background:var(--bg);color:var(--text)}
+.boards-navigation>.secondary-button{display:flex;align-items:center;gap:8px;flex-shrink:0;white-space:nowrap}
+.boards-navigation>.secondary-button .icon{width:15px;height:15px}
+.board-mark{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0}
+.board-mark .icon{width:18px;height:18px}
+.board-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.boards-workspace>.board-scroll{flex:1;height:auto;min-height:0}
+.board-current{min-width:0}
+.board-current-title{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:5px}
+.board-current-title h2{font-size:15px;font-weight:550;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-current-title>.icon-button{flex-shrink:0;width:27px;height:27px}
+.board-current>span{font-size:10px;color:var(--muted);line-height:1.6}
+.board-picker{border:0;padding:0;margin:0;min-width:0}
+.board-picker legend{font-size:11px;color:var(--muted);margin-bottom:12px;padding:0}
+.board-icon-choices,.board-color-choices{display:flex;flex-wrap:wrap;gap:9px}
+.dialog-body .board-choice-label{position:relative;display:flex;flex-direction:row;gap:0;cursor:pointer;color:inherit}
+.dialog-body .board-choice-label input{position:absolute;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0;overflow:hidden}
+.board-icon-choice{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit}
+.board-icon-choice .icon{width:19px;height:19px}
+.board-choice-label:hover .board-icon-choice{background:var(--accent-soft)}
+.board-choice-label input:checked+.board-icon-choice{border-color:currentColor;background:var(--accent-soft);box-shadow:0 0 0 1px currentColor}
+.board-color-choice{width:34px;height:34px;border:4px solid var(--surface);border-radius:50%;background:var(--swatch);box-shadow:0 0 0 1px var(--border)}
+.board-choice-label input:checked+.board-color-choice{box-shadow:0 0 0 2px var(--text)}
+.board-choice-label input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+.board-preview{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:8px;padding:14px;background:var(--bg);font-size:13px;min-width:0}
+.board-preview>span:last-child{overflow-wrap:anywhere;min-width:0}
+@media(max-width:760px){.boards-navigation{padding:10px 16px;gap:8px}.boards-navigation>.secondary-button{padding:9px;font-size:10px}.board-tab{padding:9px 10px;font-size:10px;max-width:170px}.board-current>span{font-size:9px}.board-current-title h2{font-size:13px}.board-current-title{gap:5px}.board-actions{align-items:center}.board-current{max-width:calc(100% - 125px)}.board-icon-choice{width:34px;height:34px}.board-color-choice{width:30px;height:30px}}

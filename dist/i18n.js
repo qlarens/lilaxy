@@ -57,3 +57,21 @@ Object.assign(uk,{
   preservedTasksColumn:'Збережені завдання',noColumns:'Колонок поки немає',noColumnsHint:'Додайте колонку, щоб упорядкувати завдання.'
 });
 export const translate = (lang, key) => (languages[lang] || ru)[key] || ru[key] || key;
+Object.assign(ru,{
+  boards:'Доски',newBoard:'Новая доска',editBoard:'Настройки доски',boardName:'Название доски',boardIcon:'Иконка',boardColor:'Цвет иконки или точки',noBoardIcon:'Без иконки',boardPreview:'Предпросмотр доски',
+  boardAppearanceHint:'Выберите иконку по желанию. Без иконки выбранный цвет применяется к точке рядом с названием.',
+  boardIconGrid:'Сетка',boardIconFolder:'Папка',boardIconCheck:'Задачи',boardIconNote:'Заметка',boardIconSpark:'Искра',boardIconTag:'Метка',boardIconClock:'Часы',boardIconHome:'Дом',
+  boardColorGray:'Серый',boardColorPurple:'Фиолетовый',boardColorBlue:'Синий',boardColorGreen:'Зелёный',boardColorYellow:'Жёлтый',boardColorOrange:'Оранжевый',boardColorRed:'Красный',boardColorPink:'Розовый'
+});
+Object.assign(en,{
+  boards:'Boards',newBoard:'New board',editBoard:'Board settings',boardName:'Board name',boardIcon:'Icon',boardColor:'Icon or dot color',noBoardIcon:'No icon',boardPreview:'Board preview',
+  boardAppearanceHint:'Choose an optional icon. Without an icon, the selected color applies to the dot beside the name.',
+  boardIconGrid:'Grid',boardIconFolder:'Folder',boardIconCheck:'Tasks',boardIconNote:'Note',boardIconSpark:'Spark',boardIconTag:'Tag',boardIconClock:'Clock',boardIconHome:'Home',
+  boardColorGray:'Gray',boardColorPurple:'Purple',boardColorBlue:'Blue',boardColorGreen:'Green',boardColorYellow:'Yellow',boardColorOrange:'Orange',boardColorRed:'Red',boardColorPink:'Pink'
+});
+Object.assign(uk,{
+  boards:'Дошки',newBoard:'Нова дошка',editBoard:'Налаштування дошки',boardName:'Назва дошки',boardIcon:'Іконка',boardColor:'Колір іконки або крапки',noBoardIcon:'Без іконки',boardPreview:'Попередній перегляд дошки',
+  boardAppearanceHint:'Виберіть іконку за бажанням. Без іконки вибраний колір застосовується до крапки біля назви.',
+  boardIconGrid:'Сітка',boardIconFolder:'Папка',boardIconCheck:'Завдання',boardIconNote:'Нотатка',boardIconSpark:'Іскра',boardIconTag:'Мітка',boardIconClock:'Годинник',boardIconHome:'Дім',
+  boardColorGray:'Сірий',boardColorPurple:'Фіолетовий',boardColorBlue:'Синій',boardColorGreen:'Зелений',boardColorYellow:'Жовтий',boardColorOrange:'Помаранчевий',boardColorRed:'Червоний',boardColorPink:'Рожевий'
+});

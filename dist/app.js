@@ -1,9 +1,9 @@
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard } from './model.js';
 import { icon } from './icons.js';
-import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions } from './views.js';
+import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
-import { openDialog,nodeFields,projectFields } from './dialogs.js';
+import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const loaded=loadState(localStorage);
 let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport;
@@ -19,9 +19,9 @@ function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(s
 function mutate(fn,redraw=true){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function toast(message,undo=false){clearTimeout(toastTimer);const el=document.querySelector('#toast');el.innerHTML=`${icon('check')}<span>${esc(message)}</span>${undo?`<button data-action="undo">${t('undo')}</button>`:''}`;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
 function render(){
- const board=document.querySelector('.board-scroll'),scroll=board?{x:board.scrollLeft,y:board.scrollTop}:null;
+ const board=document.querySelector('.board-scroll'),scroll=board?{x:board.scrollLeft,y:board.scrollTop,boardId:board.dataset.board}:null;
  canvasApi.destroy?.();applyTheme();document.querySelector('#app').innerHTML=shell(state,ui,t);syncSidebar();document.querySelector('.header-actions [data-action="add-menu"]').setAttribute('aria-label',t('newCard'));renderView();
- const nextBoard=document.querySelector('.board-scroll');if(scroll&&nextBoard){nextBoard.scrollLeft=scroll.x;nextBoard.scrollTop=scroll.y;}
+ const nextBoard=document.querySelector('.board-scroll');if(scroll&&nextBoard&&nextBoard.dataset.board===scroll.boardId){nextBoard.scrollLeft=scroll.x;nextBoard.scrollTop=scroll.y;}
 }
 function syncSidebar(){const mobile=matchMedia('(max-width:760px)').matches;document.querySelector('.sidebar').inert=mobile&&!ui.mobileSidebar;document.querySelector('.main').inert=mobile&&ui.mobileSidebar;document.querySelector('.topbar [data-action="sidebar"]').setAttribute('aria-expanded',String(ui.mobileSidebar));}
 matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
@@ -75,12 +75,28 @@ function editProject(id){const current=state.projects.find(p=>p.id===id),p=curre
     closeDialog();mutate(()=>{if(current){Object.assign(current,{name,description:form.get('description'),color:form.get('color')});}else{const id=uid(),center=createNode('project',name,410,230);center.body=form.get('description');state.projects.push({id,name,description:center.body,color:form.get('color'),updatedAt:new Date().toISOString(),nodes:[center],edges:[]});state.activeProject=id;ui.camera.initialized=false;ui.view='canvas';}});toast(t(current?'saved':'created'));
   }});
 }
+function editBoard(id){
+  const current=project().boards.find(b=>b.id===id),board=current||{name:'',icon:'',color:boardColors[0]};
+  openDialog({title:t(current?'editBoard':'newBoard'),body:boardFields(board,t),t,onSubmit:form=>{
+    const name=form.get('name').trim();if(!name){const input=dialog().querySelector('[name="name"]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
+    closeDialog();mutate(()=>{if(current)updateBoard(project(),id,name,form.get('icon'),form.get('color'));else addBoard(project(),name,form.get('icon'),form.get('color'),state.lang);});
+    document.querySelector('.board-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});toast(t('saved'),true);
+  }});
+  const form=dialog().querySelector('form'),preview=dialog().querySelector('.board-preview');
+  const update=()=>{const values=new FormData(form),color=values.get('color');preview.innerHTML=`${boardMark({icon:values.get('icon'),color})}<span>${esc(values.get('name').trim()||t('newBoard'))}</span>`;if(boardColors.includes(color))dialog().querySelector('.board-icon-choices').style.color=color;};
+  form.addEventListener('input',update);form.addEventListener('change',update);update();
+}
+function switchBoard(id){
+  if(!project().boards.some(b=>b.id===id))return;
+  project().activeBoard=id;ui.search='';persist();render();
+  document.querySelector('.board-tab.active')?.focus({preventScroll:true});
+}
 function editColumn(id){
   const current=project().columns.find(c=>c.id===id);
   openDialog({title:t(current?'renameColumn':'newColumn'),body:`<label>${t('columnName')}<input name="name" maxlength="200" required autofocus autocomplete="off" value="${esc(current?.name||'')}" aria-describedby="column-hint"/></label><p id="column-hint" class="column-hint">${t('columnTypeHint')}</p><p id="column-behavior" class="column-behavior" role="status" aria-live="polite"></p>`,t,onSubmit:form=>{
     const name=form.get('name').trim();if(!name){const input=dialog().querySelector('[name="name"]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
     const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;
-    closeDialog();mutate(()=>{if(current)renameColumn(project(),id,name);else project().columns.push(createColumn(name));});
+    closeDialog();mutate(()=>{if(current)renameColumn(project(),id,name);else project().columns.push(createColumn(name,project().activeBoard));});
     const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=current?scroll:board.scrollWidth;
     const focus=[...document.querySelectorAll('.column-title')].find(el=>el.dataset.id===(current?.id||project().columns.at(-1).id));focus?.focus();toast(t('saved'),true);
   }});
@@ -90,7 +106,7 @@ function editColumn(id){
 }
 function removeColumn(id){
   const p=project(),column=p.columns.find(c=>c.id===id);if(!column)return;
-  const others=p.columns.filter(c=>c.id!==id),count=allTasks(p).filter(item=>item.columnId===id).length;
+  const others=boardColumns(p,column.boardId).filter(c=>c.id!==id),count=allTasks(p).filter(item=>item.columnId===id).length;
   const destination=count?(others.length?`<label>${t('moveColumnTasks')}<select name="targetId" required>${columnOptions({columns:others},others[0].id)}</select></label><p class="column-hint">${t('columnMoveStatusHint')}</p>`:`<p class="column-hint">${t('lastColumnTasksHint')}</p><label>${t('columnName')}<input name="replacementName" value="${esc(t('preservedTasksColumn'))}" maxlength="200" required autofocus autocomplete="off"/></label><p class="column-hint">${t('columnTypeHint')}</p>`):'';
   openDialog({title:t('deleteColumn'),subtitle:column.name,body:`<p class="confirm-copy">${t(count?'deleteColumnKeepTasks':'deleteEmptyColumn')}</p>${count?`<p class="column-hint">${t('taskCount')}: ${count}</p>`:''}${destination}`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="danger-button">${t('deleteColumn')}</button>`,t,onSubmit:form=>{
     const replacement=form.get('replacementName');
@@ -101,7 +117,7 @@ function removeColumn(id){
 }
 function quickTask(columnId,id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
   const column=project().columns.find(c=>c.id===(current?.columnId||columnId));if(!column)return;
-  openDialog({title:t(current?'edit':'quickTask'),subtitle:current?'':column.name,body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label>${current?`<label>${t('column')}<select name="columnId">${columnOptions(project(),current.columnId)}</select></label>`:''}`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
+  openDialog({title:t(current?'edit':'quickTask'),subtitle:current?'':column.name,body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label>${current?`<label>${t('column')}<select name="columnId">${columnOptions({columns:boardColumns(project(),column.boardId)},current.columnId)}</select></label>`:''}`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
     const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){current.text=text;moveTask(project(),n.id,current.id,form.get('columnId'));}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}const item={id:uid(),text,status:'todo'};target.items.push(item);moveTask(project(),target.id,item.id,column.id);}});toast(t('saved'));
   }});
 }
@@ -111,7 +127,7 @@ function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</d
 function settingsMenu(anchor){popover(`<div class="menu-caption">DASH · ${t('settings')}</div>${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>${menuItem('export','download',t('export'),t('exportHint'))}${menuItem('import','upload',t('import'),t('importHint'))}<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`,anchor);}
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`dash-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
 function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui.camera.initialized=false;persist();render();toast(t('saved'));}
-function setTaskStatus(nodeId,id,status){mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang).id));}
+function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
 function setTaskColumn(nodeId,id,columnId){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
 function bindBoard(){let dragged;
  document.querySelectorAll('.kanban-card').forEach(el=>{el.addEventListener('dragstart',e=>{dragged={id:el.dataset.taskId,nodeId:el.dataset.node};e.dataTransfer.setData('text/plain',JSON.stringify(dragged));e.dataTransfer.effectAllowed='move';el.classList.add('being-dragged');});el.addEventListener('dragend',()=>{dragged=null;el.classList.remove('being-dragged');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});});
@@ -134,6 +150,9 @@ document.addEventListener('click',e=>{
   case 'delete-project':if(state.projects.length===1){toast(t('lastProject'));break;}confirmAction(t('deleteProject'),t('deleteProjectConfirm'),()=>{mutate(()=>{state.projects=state.projects.filter(p=>p.id!==id);state.activeProject=state.projects[0].id;ui.camera.initialized=false;});toast(t('deleted'),true);});break;
   case 'delete-node':confirmAction(t('delete'),t('deleteConfirm'),()=>{mutate(()=>{project().nodes=project().nodes.filter(n=>n.id!==id);project().edges=project().edges.filter(e=>e.from!==id&&e.to!==id);ui.selected=null;});toast(t('deleted'),true);});break;
   case 'delete-task':closeDialog();mutate(()=>node(target.dataset.node).items=node(target.dataset.node).items.filter(i=>i.id!==id));toast(t('deleted'),true);break;
+  case 'new-board':editBoard();break;
+  case 'edit-board':editBoard(id);break;
+  case 'switch-board':switchBoard(id);break;
   case 'new-column':editColumn();break;
   case 'rename-column':editColumn(id);break;
   case 'column-menu':{const column=project().columns.find(c=>c.id===id);if(column)popover(`<div class="menu-caption">${esc(column.name)}</div>${menuItem('rename-column','note',t('renameColumn'),'',`data-id="${esc(id)}"`)}${menuItem('delete-column','trash',t('deleteColumn'),'',`data-id="${esc(id)}"`)}`,target);break;}

@@ -47,7 +47,7 @@ test('duplicate special names remain separate destinations for tasks',()=>{
 });
 
 test('custom columns and membership survive save, import, checklist edits and undo snapshots',()=>{
-  const {state,p,n}=fixture(),column=createColumn('Длинные идеи <img src=x onerror=alert(1)>');p.columns.push(column);
+  const {state,p,n}=fixture(),column=createColumn('Длинные идеи <img src=x onerror=alert(1)>',p.activeBoard);p.columns.push(column);
   moveTask(p,n.id,n.items[0].id,column.id);
   const saved=JSON.stringify(state),restored=loadState({getItem:()=>saved}).state;
   assert.deepEqual(restored,state);
@@ -81,7 +81,7 @@ test('import rejects invalid columns and dangling membership references',()=>{
 });
 
 test('large numbers of columns are supported independently per project',()=>{
-  const {state,p}=fixture();for(let i=0;i<350;i++)p.columns.push(createColumn(`Колонка ${i}`));
+  const {state,p}=fixture();for(let i=0;i<350;i++)p.columns.push(createColumn(`Колонка ${i}`,p.activeBoard));
   assert.equal(validateState(state),true);assert.equal(state.projects[1].columns.length,3);
   assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
 });
