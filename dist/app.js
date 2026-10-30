@@ -1,7 +1,8 @@
-import { mountBoardPan,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
+import { taskFields,bindTaskFields,readTaskFields } from './task-details.js';
+import { mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
 import { loadSidebarPreference,saveSidebarPreference } from './sidebar.js';
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,setTaskCompleted } from './model.js';
 import { icon } from './icons.js';
 import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
@@ -128,11 +129,23 @@ function removeColumn(id){
     const focus=document.querySelector('.board-actions [data-action="new-column"]');focus?.focus({preventScroll:true});toast(t('deleted'),true);
   }});
 }
-function quickTask(columnId,id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
-  const column=project().columns.find(c=>c.id===(current?.columnId||columnId));if(!column)return;
-  openDialog({title:t(current?'edit':'quickTask'),subtitle:current?'':column.name,body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label>${current?`<label>${t('column')}<select name="columnId">${columnOptions({columns:boardColumns(project(),column.boardId)},current.columnId)}</select></label>`:''}`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
-    const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){current.text=text;moveTask(project(),n.id,current.id,form.get('columnId'));}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}const item={id:uid(),text,status:'todo'};target.items.push(item);moveTask(project(),target.id,item.id,column.id);}});toast(t('saved'));
-  }});
+function quickTask(columnId,id,nodeId){
+ const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
+ const column=project().columns.find(c=>c.id===(current?.columnId||columnId));if(!column)return;
+ const draft={text:'',status:columnStatus(column.name)||'todo',columnId:column.id,...current,nodeId};
+ openDialog({title:t(current?'edit':'quickTask'),subtitle:column.name,body:taskFields(draft,boardColumns(project(),column.boardId),t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
+   const values=readTaskFields(dialog(),form);
+   if(!values||!values.text){const input=dialog().querySelector('[name=text]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
+   const before=form.get('before')?JSON.parse(form.get('before')):null,completed=form.has('completed'),targetColumn=form.get('columnId');
+   closeDialog();mutate(()=>{
+     let owner=n,item=current;
+     if(!item){owner=project().nodes.find(n=>n.type==='tasks');if(!owner){owner=createNode('tasks',t('tasks'),750,100);project().nodes.push(owner);}item={id:uid(),status:'todo'};owner.items.push(item);}
+     Object.assign(item,values);
+     moveTask(project(),owner.id,item.id,targetColumn,before);
+     setTaskCompleted(project(),owner.id,item.id,completed,state.lang);
+   });toast(t('saved'));
+ }});
+ bindTaskFields(dialog(),t,project(),draft);
 }
 function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;if(['theme-menu','language-menu'].includes(anchor?.dataset.action)){menu.dataset.sidebarPreference=anchor.dataset.action;menu.setAttribute('role','group');menu.setAttribute('aria-label',t(anchor.dataset.action==='theme-menu'?'theme':'language'));menu.querySelector('button')?.focus();}}
 const menuItem=(action,ic,label,sub='',extra='')=>`<button data-action="${action}" ${extra}>${icon(ic)}<span><strong>${esc(label)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
@@ -141,12 +154,12 @@ function settingsMenu(anchor){popover(`<div class="menu-caption">DASH · ${t('se
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`dash-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
 function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui.camera.initialized=false;persist();render();toast(t('saved'));}
 function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
-function setTaskColumn(nodeId,id,columnId){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
-function bindBoard(){let dragged;
- mountBoardPan(document.querySelector('.board-scroll'));
- document.querySelectorAll('.kanban-card').forEach(el=>{el.addEventListener('dragstart',e=>{dragged={id:el.dataset.taskId,nodeId:el.dataset.node};e.dataTransfer.setData('text/plain',JSON.stringify(dragged));e.dataTransfer.effectAllowed='move';el.classList.add('being-dragged');});el.addEventListener('dragend',()=>{dragged=null;el.classList.remove('being-dragged');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});});
- document.querySelectorAll('.kanban-column').forEach(col=>{col.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move';col.classList.add('drag-over');}});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('drag-over');});col.addEventListener('drop',e=>{e.preventDefault();if(dragged)setTaskColumn(dragged.nodeId,dragged.id,col.dataset.column);});});
+function setTaskColumn(nodeId,id,columnId,before=null){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId,before));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
+function bindBoard(){
+ const board=document.querySelector('.board-scroll');
+ mountBoardPan(board);mountTaskDrag(board,{onOpen:(id,nodeId)=>quickTask(null,id,nodeId),onMove:setTaskColumn});
 }
+
 document.addEventListener('click',e=>{
  const target=e.target.closest('[data-action]');if(!target){if(!e.target.closest('.popover-menu'))document.querySelector('#popover').innerHTML='';return;}
  e.preventDefault();const a=target.dataset.action,id=target.dataset.id,compactPreference=!!target.closest('[data-sidebar-preference]');document.querySelector('#popover').innerHTML='';
@@ -196,7 +209,7 @@ document.addEventListener('input',e=>{
  if(e.target.validity?.customError)e.target.setCustomValidity('');
 });
 document.addEventListener('change',e=>{
- if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item)setTaskStatus(e.target.dataset.node,item.id,e.target.checked?'done':'todo');}
+ if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item){const owner=e.target.dataset.node,id=item.id;mutate(()=>setTaskCompleted(project(),owner,id,e.target.checked,state.lang));[...document.querySelectorAll('input[data-task]')].find(input=>input.dataset.task===id&&input.dataset.node===owner)?.focus({preventScroll:true});}}
 });
 document.querySelector('#import-file').addEventListener('change',async e=>{
  try{const file=e.target.files[0];if(!file)return;if(file.size>15*1024*1024)throw Error();const data=JSON.parse(await file.text());if(!validateState(data))throw Error();pendingImport=data;confirmAction(t('import'),t('importConfirm'),()=>{mutate(()=>{state=pendingImport;ui.camera.initialized=false;ui.search='';ui.selected=null;});pendingImport=null;toast(t('imported'));},t('replace'));}

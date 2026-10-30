@@ -180,3 +180,28 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
  .board-scroll{padding:10px 14px 12px}
  .kanban{gap:12px}
 }
+
+/* Task details stay compact on the board and fully editable in the dialog. */
+.task-card-open{display:block;padding:0;width:100%;text-align:left;font:inherit;line-height:inherit;border-radius:3px;cursor:pointer;overflow-wrap:anywhere}
+.task-card-open:hover{color:var(--accent)}
+.kanban-card-source{flex:1}
+.task-card-check{display:grid;place-items:center;width:18px;height:22px;flex-shrink:0;cursor:pointer}
+.task-card-check input,.dialog-body .task-complete-label input[type=checkbox],.dialog-body .task-todo-row input[type=checkbox]{appearance:auto;width:16px;height:16px;min-width:16px;padding:0;margin:0;accent-color:var(--accent);cursor:pointer;flex-shrink:0;border-radius:4px}
+.task-is-done .task-card-open{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.task-badges{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px;color:var(--faint)}
+.task-badges:empty{display:none}
+.task-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;line-height:16px}
+.task-badge .icon{width:13px;height:13px}
+.task-insert-marker{position:relative;flex:0 0 0;height:0;margin-bottom:-8px;pointer-events:none;z-index:1}
+.task-insert-marker::after{content:'';position:absolute;top:-5px;left:0;right:0;height:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 7px var(--accent-soft)}
+.task-status-fields,.task-dates{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
+.dialog-body label.task-complete-label{flex-direction:row;align-items:center;gap:9px;min-height:44px;color:var(--text);font-size:12px}
+.task-todos{border:0;padding:0;margin:0;min-width:0}
+.task-todos legend{padding:0;margin-bottom:12px;font-size:12px;color:var(--muted)}
+.task-todo-count{font-size:10px;margin-left:6px;color:var(--faint)}
+.task-todo-list{display:flex;flex-direction:column;gap:8px}
+.task-todo-row{display:grid;grid-template-columns:16px minmax(0,1fr) 28px;align-items:center;gap:9px}
+.dialog-body .task-todo-row .todo-text{padding:7px 10px}
+.task-todo-row:has(.todo-done:checked) .todo-text{text-decoration:line-through;color:var(--muted)}
+.task-todos>.text-button{margin-top:12px;font-size:11px}
+@media(max-width:420px){.task-status-fields{grid-template-columns:1fr;gap:8px}.task-dates{gap:10px}}

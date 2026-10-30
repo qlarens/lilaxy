@@ -24,11 +24,11 @@ export function sidebarView(state,ui,t,button){
     <div class="sidebar-bottom">
       <div class="sidebar-preferences">
         <div class="preference-row"><span>${t('theme')}</span><div class="segmented theme-switch">${['light','dark','system'].map((th,i)=>`<button data-action="theme" data-value="${th}" class="${state.theme===th?'active':''}" aria-label="${t(th)}" title="${t(th)}" aria-pressed="${state.theme===th}">${icon(['sun','moon','monitor'][i])}</button>`).join('')}</div></div>
-        <div class="preference-row"><span>${t('language')}</span><div class="segmented lang-switch">${[['ru','RU','Русский'],['uk','УКР','Українська'],['en','EN','English']].map(([lang,label,title])=>`<button data-action="language" data-value="${lang}" title="${title}" lang="${lang}" aria-pressed="${state.lang===lang}" class="${state.lang===lang?'active':''}">${label}</button>`).join('')}</div></div>
+        <div class="preference-row"><span>${t('language')}</span><div class="segmented lang-switch">${[['ru','RU','Русский'],['uk','UA','Українська'],['en','EN','English']].map(([lang,label,title])=>`<button data-action="language" data-value="${lang}" title="${title}" lang="${lang}" aria-pressed="${state.lang===lang}" class="${state.lang===lang?'active':''}">${label}</button>`).join('')}</div></div>
       </div>
       <div class="compact-preferences">
         ${button('theme-menu',state.theme==='system'?'monitor':state.theme==='dark'?'moon':'sun',`${t('theme')}: ${t(state.theme)}`)}
-        <button class="icon-button compact-language" data-action="language-menu" title="${t('language')}" aria-label="${t('language')}">${state.lang==='uk'?'УКР':state.lang.toUpperCase()}</button>
+        <button class="icon-button compact-language" data-action="language-menu" title="${t('language')}" aria-label="${t('language')}">${state.lang==='uk'?'UA':state.lang.toUpperCase()}</button>
       </div>
       <div class="user-row"><button class="user-avatar" data-action="settings" title="${t('settings')}" aria-label="${t('settings')}">D</button><div class="sidebar-label user-copy"><strong>${t('workspace')}</strong><span>${t('localOnly')}</span></div>${button('settings','more',t('settings'))}</div>
     </div>
