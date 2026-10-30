@@ -205,3 +205,5 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 .task-todo-row:has(.todo-done:checked) .todo-text{text-decoration:line-through;color:var(--muted)}
 .task-todos>.text-button{margin-top:12px;font-size:11px}
 @media(max-width:420px){.task-status-fields{grid-template-columns:1fr;gap:8px}.task-dates{gap:10px}}
+
+.task-drag-preview{position:fixed;top:0;left:0;z-index:200;pointer-events:none;opacity:.95;box-shadow:0 14px 35px #0003;transform-origin:center;transition:none}.board-scroll.is-task-dragging,.board-scroll.is-task-dragging *{cursor:grabbing!important;user-select:none}
