@@ -17,3 +17,23 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 :root{color:var(--text);background:var(--bg);--muted:#686c80;--faint:#73768a}:root[data-theme=dark]{--muted:#b1b2c5;--faint:#9c9db4}
 @media(max-height:650px){.sidebar{padding-top:18px}.brand{margin-bottom:18px}.workspace-button{margin-bottom:14px}.nav-item{height:33px}.project-list-title{margin-top:14px}.sidebar-bottom{padding-top:6px}.user-row{margin-top:6px}.preference-row{padding-top:5px;padding-bottom:5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Project columns grow horizontally without widening the page. */
+.board-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;position:sticky;left:0;width:100%}
+.board-actions>span{font-size:10px;color:var(--muted);line-height:1.6}
+.board-actions>.secondary-button{flex-shrink:0;display:flex;align-items:center;gap:8px}
+.board-actions .icon{width:15px;height:15px}
+.kanban{display:flex;gap:22px;min-height:calc(100% - 58px)}
+.kanban-column{flex:1 0 260px;max-width:440px;min-width:0}
+.column-heading{gap:6px}
+.column-heading h2{flex:1;min-width:0}
+.column-heading>.icon-button{flex-shrink:0}
+.column-heading .status-dot,.column-count{flex-shrink:0}
+.column-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:inherit;border-radius:4px;padding:5px 2px;color:inherit}
+.column-title:hover{color:var(--accent);background:var(--accent-soft)}
+.kanban-drop{min-height:180px}
+.kanban-card-top>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kanban-card h3{overflow-wrap:anywhere}
+.column-hint,.column-behavior{font-size:12px;line-height:1.8;color:var(--muted);margin:0}
+.column-behavior{padding:12px 14px;background:var(--accent-faint);border-radius:7px;color:var(--text)}
+@media(max-width:760px){.board-actions{align-items:flex-start;gap:10px}.board-actions>span{font-size:9px;max-width:160px}.board-actions>.secondary-button{font-size:10px;padding:9px}.kanban{gap:14px}.kanban-column{flex:0 0 260px}}

@@ -1,7 +1,7 @@
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,allTasks } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,moveTask,statusColumn,columnStatus } from './model.js';
 import { icon } from './icons.js';
-import { shell,canvasView,notesView,boardView,overviewView,button } from './views.js';
+import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions } from './views.js';
 import { mountCanvas } from './canvas.js';
 import { openDialog,nodeFields,projectFields } from './dialogs.js';
 
@@ -16,10 +16,12 @@ const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Dash — ${t('workspace')}`;}
 systemTheme.addEventListener('change',applyTheme);
 function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(state));ui.storageError=false;}catch{ui.storageError=true;toast(t('storageError'));}applyTheme();}
-function mutate(fn,redraw=true){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();fn();project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
+function mutate(fn,redraw=true){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function toast(message,undo=false){clearTimeout(toastTimer);const el=document.querySelector('#toast');el.innerHTML=`${icon('check')}<span>${esc(message)}</span>${undo?`<button data-action="undo">${t('undo')}</button>`:''}`;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
 function render(){
+ const board=document.querySelector('.board-scroll'),scroll=board?{x:board.scrollLeft,y:board.scrollTop}:null;
  canvasApi.destroy?.();applyTheme();document.querySelector('#app').innerHTML=shell(state,ui,t);syncSidebar();document.querySelector('.header-actions [data-action="add-menu"]').setAttribute('aria-label',t('newCard'));renderView();
+ const nextBoard=document.querySelector('.board-scroll');if(scroll&&nextBoard){nextBoard.scrollLeft=scroll.x;nextBoard.scrollTop=scroll.y;}
 }
 function syncSidebar(){const mobile=matchMedia('(max-width:760px)').matches;document.querySelector('.sidebar').inert=mobile&&!ui.mobileSidebar;document.querySelector('.main').inert=mobile&&ui.mobileSidebar;document.querySelector('.topbar [data-action="sidebar"]').setAttribute('aria-expanded',String(ui.mobileSidebar));}
 matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
@@ -73,9 +75,22 @@ function editProject(id){const current=state.projects.find(p=>p.id===id),p=curre
     closeDialog();mutate(()=>{if(current){Object.assign(current,{name,description:form.get('description'),color:form.get('color')});}else{const id=uid(),center=createNode('project',name,410,230);center.body=form.get('description');state.projects.push({id,name,description:center.body,color:form.get('color'),updatedAt:new Date().toISOString(),nodes:[center],edges:[]});state.activeProject=id;ui.camera.initialized=false;ui.view='canvas';}});toast(t(current?'saved':'created'));
   }});
 }
-function quickTask(status='todo',id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
-  openDialog({title:t(current?'edit':'quickTask'),body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label><label>${t('status')}<select name="status">${['todo','doing','done'].map(s=>`<option value="${s}" ${(current?.status||status)===s?'selected':''}>${t(s)}</option>`).join('')}</select></label>`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
-    const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){Object.assign(current,{text,status:form.get('status')});}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}target.items.push({id:uid(),text,status:form.get('status')});}});toast(t('saved'));
+function editColumn(id){
+  const current=project().columns.find(c=>c.id===id);
+  openDialog({title:t(current?'renameColumn':'newColumn'),body:`<label>${t('columnName')}<input name="name" maxlength="200" required autofocus autocomplete="off" value="${esc(current?.name||'')}" aria-describedby="column-hint"/></label><p id="column-hint" class="column-hint">${t('columnTypeHint')}</p><p id="column-behavior" class="column-behavior" role="status" aria-live="polite"></p>`,t,onSubmit:form=>{
+    const name=form.get('name').trim();if(!name){const input=dialog().querySelector('[name="name"]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
+    const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;
+    closeDialog();mutate(()=>{if(current)renameColumn(project(),id,name);else project().columns.push(createColumn(name));});
+    const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=current?scroll:board.scrollWidth;
+    const focus=[...document.querySelectorAll('.column-title')].find(el=>el.dataset.id===(current?.id||project().columns.at(-1).id));focus?.focus();toast(t('saved'),true);
+  }});
+  const input=dialog().querySelector('[name="name"]'),preview=dialog().querySelector('#column-behavior');
+  const update=()=>{const status=columnStatus(input.value);preview.textContent=t(status==='done'?'columnDoneHint':status==='doing'?'columnDoingHint':status==='todo'?'columnTodoHint':'columnCustomHint');};
+  input.addEventListener('input',update);update();
+}
+function quickTask(columnId,id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
+  openDialog({title:t(current?'edit':'quickTask'),body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label><label>${t('column')}<select name="columnId">${columnOptions(project(),current?.columnId||columnId||project().columns[0].id)}</select></label>`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
+    const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){current.text=text;moveTask(project(),n.id,current.id,form.get('columnId'));}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}const item={id:uid(),text,status:'todo'};target.items.push(item);moveTask(project(),target.id,item.id,form.get('columnId'));}});toast(t('saved'));
   }});
 }
 function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;}
@@ -84,10 +99,11 @@ function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</d
 function settingsMenu(anchor){popover(`<div class="menu-caption">DASH · ${t('settings')}</div>${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>${menuItem('export','download',t('export'),t('exportHint'))}${menuItem('import','upload',t('import'),t('importHint'))}<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`,anchor);}
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`dash-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
 function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui.camera.initialized=false;persist();render();toast(t('saved'));}
-function setTaskStatus(nodeId,id,status){mutate(()=>{const n=node(nodeId),item=n?.items.find(i=>i.id===id);if(item)item.status=status;});}
+function setTaskStatus(nodeId,id,status){mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang).id));}
+function setTaskColumn(nodeId,id,columnId){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
 function bindBoard(){let dragged;
  document.querySelectorAll('.kanban-card').forEach(el=>{el.addEventListener('dragstart',e=>{dragged={id:el.dataset.taskId,nodeId:el.dataset.node};e.dataTransfer.setData('text/plain',JSON.stringify(dragged));e.dataTransfer.effectAllowed='move';el.classList.add('being-dragged');});el.addEventListener('dragend',()=>{dragged=null;el.classList.remove('being-dragged');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});});
- document.querySelectorAll('.kanban-column').forEach(col=>{col.addEventListener('dragover',e=>{if(dragged){e.preventDefault();col.classList.add('drag-over');}});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('drag-over');});col.addEventListener('drop',e=>{e.preventDefault();if(dragged)setTaskStatus(dragged.nodeId,dragged.id,col.dataset.status);});});
+ document.querySelectorAll('.kanban-column').forEach(col=>{col.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move';col.classList.add('drag-over');}});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('drag-over');});col.addEventListener('drop',e=>{e.preventDefault();if(dragged)setTaskColumn(dragged.nodeId,dragged.id,col.dataset.column);});});
 }
 document.addEventListener('click',e=>{
  const target=e.target.closest('[data-action]');if(!target){if(!e.target.closest('.popover-menu'))document.querySelector('#popover').innerHTML='';return;}
@@ -106,7 +122,9 @@ document.addEventListener('click',e=>{
   case 'delete-project':if(state.projects.length===1){toast(t('lastProject'));break;}confirmAction(t('deleteProject'),t('deleteProjectConfirm'),()=>{mutate(()=>{state.projects=state.projects.filter(p=>p.id!==id);state.activeProject=state.projects[0].id;ui.camera.initialized=false;});toast(t('deleted'),true);});break;
   case 'delete-node':confirmAction(t('delete'),t('deleteConfirm'),()=>{mutate(()=>{project().nodes=project().nodes.filter(n=>n.id!==id);project().edges=project().edges.filter(e=>e.from!==id&&e.to!==id);ui.selected=null;});toast(t('deleted'),true);});break;
   case 'delete-task':closeDialog();mutate(()=>node(target.dataset.node).items=node(target.dataset.node).items.filter(i=>i.id!==id));toast(t('deleted'),true);break;
-  case 'quick-task':quickTask(target.dataset.status);break;
+  case 'new-column':editColumn();break;
+  case 'rename-column':editColumn(id);break;
+  case 'quick-task':quickTask(target.dataset.column);break;
   case 'edit-task':quickTask(null,id,target.dataset.node);break;
   case 'close-dialog':closeDialog();break;
   case 'add-menu':addMenu(target);break;
@@ -129,7 +147,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item)setTaskStatus(e.target.dataset.node,item.id,e.target.checked?'done':'todo');}
- if(e.target.dataset.taskStatus)setTaskStatus(e.target.dataset.node,e.target.dataset.taskStatus,e.target.value);
+ if(e.target.dataset.taskColumn)setTaskColumn(e.target.dataset.node,e.target.dataset.taskColumn,e.target.value);
 });
 document.querySelector('#import-file').addEventListener('change',async e=>{
  try{const file=e.target.files[0];if(!file)return;if(file.size>15*1024*1024)throw Error();const data=JSON.parse(await file.text());if(!validateState(data))throw Error();pendingImport=data;confirmAction(t('import'),t('importConfirm'),()=>{mutate(()=>{state=pendingImport;ui.camera.initialized=false;ui.search='';ui.selected=null;});pendingImport=null;toast(t('imported'));},t('replace'));}

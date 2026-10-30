@@ -10,5 +10,29 @@ const uk = {
 Object.assign(ru,{connectedCount:'связей',ideasConnected:'ВАШИ ИДЕИ, СВЯЗАННЫЕ ВМЕСТЕ',dailyClarity:'НЕМНОГО ЯСНОСТИ КАЖДЫЙ ДЕНЬ',personalWorkspace:'ЛИЧНОЕ ПРОСТРАНСТВО'});
 Object.assign(en,{connectedCount:'connections',ideasConnected:'YOUR IDEAS, CONNECTED',dailyClarity:'A LITTLE CLARITY, EVERY DAY',personalWorkspace:'PERSONAL WORKSPACE'});
 Object.assign(uk,{connectedCount:'зв’язків',ideasConnected:'ВАШІ ІДЕЇ, ПОЄДНАНІ РАЗОМ',dailyClarity:'ТРОХИ ЯСНОСТІ ЩОДНЯ',personalWorkspace:'ОСОБИСТИЙ ПРОСТІР'});
+Object.assign(ru,{
+  column:'Колонка',newColumn:'Новая колонка',renameColumn:'Переименовать колонку',columnName:'Название колонки',
+  renameColumnHint:'Нажмите на название колонки, чтобы изменить его',
+  columnTypeHint:'Названия «Запланировано», «В работе» и «Готово» задают статус задач. При переименовании карточки остаются в колонке.',
+  columnDoneHint:'Задачи в этой колонке будут завершены и учтены в прогрессе проекта.',
+  columnDoingHint:'Задачи в этой колонке будут в работе.',columnTodoHint:'Задачи в этой колонке будут запланированы.',
+  columnCustomHint:'Обычная колонка. Задачи в ней остаются открытыми.'
+});
+Object.assign(en,{
+  column:'Column',newColumn:'New column',renameColumn:'Rename column',columnName:'Column name',
+  renameColumnHint:'Click a column title to rename it',
+  columnTypeHint:'The names “Planned”, “In progress” and “Done” set task status. Cards stay in their column when renamed.',
+  columnDoneHint:'Tasks in this column will be completed and counted in project progress.',
+  columnDoingHint:'Tasks in this column will be in progress.',columnTodoHint:'Tasks in this column will be planned.',
+  columnCustomHint:'Custom column. Its tasks remain open.'
+});
+Object.assign(uk,{
+  column:'Колонка',newColumn:'Нова колонка',renameColumn:'Перейменувати колонку',columnName:'Назва колонки',
+  renameColumnHint:'Натисніть на назву колонки, щоб змінити її',
+  columnTypeHint:'Назви «Заплановано», «У роботі» й «Готово» задають статус завдань. Після перейменування картки залишаються в колонці.',
+  columnDoneHint:'Завдання в цій колонці будуть завершені та враховані в прогресі проєкту.',
+  columnDoingHint:'Завдання в цій колонці будуть у роботі.',columnTodoHint:'Завдання в цій колонці будуть заплановані.',
+  columnCustomHint:'Звичайна колонка. Завдання в ній залишаються відкритими.'
+});
 export const languages = {ru,en,uk};
 export const translate = (lang, key) => (languages[lang] || ru)[key] || ru[key] || key;

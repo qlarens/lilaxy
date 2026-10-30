@@ -3,10 +3,52 @@ export const nodeTypes = ['project','note','tasks','links','tags','chart'];
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function safeUrl(value) { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u.href : null; } catch { return null; } }
 export const allTasks = project => project.nodes.filter(n => n.type === 'tasks').flatMap(n => n.items.map(item => ({...item,nodeId:n.id})));
+const columnNames = {
+  ru:{todo:'Запланировано',doing:'В работе',done:'Готово'},
+  uk:{todo:'Заплановано',doing:'У роботі',done:'Готово'},
+  en:{todo:'Planned',doing:'In progress',done:'Done'}
+};
+export function columnStatus(name) {
+  const normalized=name.trim().toLocaleLowerCase();
+  return ['todo','doing','done'].find(status=>Object.values(columnNames).some(names=>names[status].toLocaleLowerCase()===normalized)) || null;
+}
+export const createColumn = name => ({id:uid(),name:name.trim().slice(0,200)});
+export function statusColumn(project,status,lang='ru') {
+  let column=project.columns.find(c=>columnStatus(c.name)===status);
+  if(!column){column=createColumn((columnNames[lang]||columnNames.ru)[status]);project.columns.push(column);}
+  return column;
+}
+export function normalizeBoards(state) {
+  for(const p of state.projects){
+    p.columns ??= Object.values(columnNames[state.lang]||columnNames.ru).map(createColumn);
+    for(const n of p.nodes.filter(n=>n.type==='tasks'))for(const item of n.items){
+      const column=p.columns.find(c=>c.id===item.columnId)||statusColumn(p,item.status,state.lang);
+      item.columnId=column.id;
+      item.status=columnStatus(column.name)||'todo';
+    }
+  }
+  return state;
+}
+export function moveTask(project,nodeId,taskId,columnId) {
+  const item=project.nodes.find(n=>n.id===nodeId&&n.type==='tasks')?.items.find(i=>i.id===taskId);
+  const column=project.columns.find(c=>c.id===columnId);
+  if(!item||!column)return false;
+  item.columnId=column.id;item.status=columnStatus(column.name)||'todo';
+  return true;
+}
+export function renameColumn(project,columnId,name) {
+  const column=project.columns.find(c=>c.id===columnId),trimmed=name.trim();
+  if(!column||!trimmed||trimmed.length>200)return false;
+  column.name=trimmed;
+  for(const n of project.nodes.filter(n=>n.type==='tasks'))for(const item of n.items){
+    if(item.columnId===columnId)item.status=columnStatus(trimmed)||'todo';
+  }
+  return true;
+}
 export function progress(project) { const tasks=allTasks(project),done=tasks.filter(t=>t.status==='done').length; return {total:tasks.length,done,percent:tasks.length ? Math.round(done/tasks.length*100) : 0}; }
 export function seed() {
   const now=new Date().toISOString();
-  return {version:1,lang:'ru',theme:'light',activeProject:'studio',projects:[{
+  return normalizeBoards({version:1,lang:'ru',theme:'light',activeProject:'studio',projects:[{
     id:'studio',name:'Личная студия',description:'Пространство для идей, которые хочется воплотить.',color:'#8b6cef',updatedAt:now,
     nodes:[
       {id:'idea',type:'note',title:'Идея и позиционирование',body:'Создавать полезные цифровые продукты для креативных людей.\n\nФокус на простоте, эстетике и реальной пользе.\n\nЛичная студия как пространство для устойчивого роста.',tags:['Идеи'],x:66,y:55,width:300,updatedAt:now},
@@ -19,7 +61,7 @@ export function seed() {
   },{
     id:'website',name:'Новый сайт',description:'От первой идеи до красивого запуска.',color:'#70a79c',updatedAt:now,
     nodes:[{id:'web-center',type:'project',title:'Новый сайт',body:'Личный сайт с портфолио, проектами и историями о работе.',tags:['Веб','Портфолио'],x:400,y:220,width:300,updatedAt:now},{id:'web-note',type:'note',title:'Что хочется рассказать',body:'Кто я и что создаю.\nЛучшие проекты и процесс работы.\nСпособ связаться и обсудить идею.',tags:['Контент'],x:50,y:70,width:300,updatedAt:now},{id:'web-tasks',type:'tasks',title:'До запуска',items:[{id:'w1',text:'Выбрать структуру сайта',status:'done'},{id:'w2',text:'Подготовить кейсы',status:'todo'},{id:'w3',text:'Сверстать первую версию',status:'todo'}],tags:[],x:770,y:80,width:300,updatedAt:now}],edges:[{id:'we1',from:'web-note',to:'web-center'},{id:'we2',from:'web-center',to:'web-tasks'}]
-  }]};
+  }]});
 }
 function string(v,max=20000) { return typeof v==='string' && v.length<=max; }
 export function validateState(s) {
@@ -27,12 +69,18 @@ export function validateState(s) {
   const projectIds=new Set();
   for(const p of s.projects) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
+    const columnIds=new Set();
+    if(p.columns!==undefined){
+      if(!Array.isArray(p.columns)||!p.columns.length)return false;
+      for(const c of p.columns){if(!c||!string(c.id,100)||!c.id||columnIds.has(c.id)||!string(c.name,200)||!c.name.trim())return false;columnIds.add(c.id);}
+    }
     projectIds.add(p.id); const ids=new Set();
     for(const n of p.nodes) {
       if(!n || !string(n.id,100) || ids.has(n.id) || !nodeTypes.includes(n.type) || !string(n.title,200) || !Number.isFinite(n.x) || !Number.isFinite(n.y) || Math.abs(n.x)>100000 || Math.abs(n.y)>100000 || !Number.isFinite(n.width) || n.width<180 || n.width>600 || !Array.isArray(n.tags) || n.tags.length>100 || !n.tags.every(t=>string(t,100))) return false;
       ids.add(n.id);
       if(['note','project'].includes(n.type) && !string(n.body)) return false;
       if(n.type==='tasks' && (!Array.isArray(n.items) || n.items.length>1000 || new Set(n.items.map(i=>i.id)).size!==n.items.length || !n.items.every(i=>i && string(i.id,100) && string(i.text,1000) && ['todo','doing','done'].includes(i.status)))) return false;
+      if(n.type==='tasks' && n.items.some(i=>i.columnId!==undefined&&(!string(i.columnId,100)||!columnIds.has(i.columnId))))return false;
       if(n.type==='links' && (!Array.isArray(n.links) || n.links.length>100 || !n.links.every(l=>l && string(l.title,500) && string(l.url,2000) && safeUrl(l.url)))) return false;
     }
     const edges=new Set();
@@ -51,6 +99,6 @@ export function createNode(type,title,x=400,y=250) {
   return {id:uid(),type,title,x,y,width:300,tags:[],updatedAt:new Date().toISOString(),...(['note','project'].includes(type)?{body:''}:type==='tasks'?{items:[]}:type==='links'?{links:[]}: {})};
 }
 export function loadState(storage) {
-  try { const raw=storage.getItem('dash.workspace.v1'); if(raw) {const state=JSON.parse(raw); if(validateState(state)) return {state};return {state:seed(),error:true};} } catch {return {state:seed(),error:true};}
-  return {state:seed()};
+  try { const raw=storage.getItem('dash.workspace.v1'); if(raw) {const state=JSON.parse(raw); if(validateState(state)) return {state:normalizeBoards(state)};return {state:normalizeBoards(seed()),error:true};} } catch {return {state:normalizeBoards(seed()),error:true};}
+  return {state:normalizeBoards(seed())};
 }
