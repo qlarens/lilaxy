@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,createColumn,createNode,normalizeBoards,loadState,validateState} from '../dist/model.js';
-import {columnReleaseHint,previewColumnReleases,importColumnReleases,createRelease,updateRelease,removeRelease,releaseTasks,releaseProgress,buildChangelog,saveReleaseDraft,publishRelease,defaultTaskRelease} from '../dist/releases.js';
+import {columnReleaseHint,previewColumnReleases,importColumnReleases,createRelease,updateRelease,removeRelease,releaseTasks,releaseProgress,buildChangelog,saveReleaseDraft,publishRelease,defaultTaskRelease,regenerateReleaseReport,projectReleaseSummary,moveRelease} from '../dist/releases.js';
 import {versionsView,releaseEditorFields,releaseImportFields} from '../dist/release-views.js';
-import {boardView} from '../dist/views.js';
+import {boardView,cardBody} from '../dist/views.js';
 import {translate} from '../dist/i18n.js';
 const t=key=>translate('ru',key);
 function fixture(){
@@ -58,12 +58,64 @@ test('changelog includes completed tasks only and uses public wording and change
   const md=buildChangelog(p,version.id,t);assert.ok(md.includes('## Добавлено'));assert.ok(md.includes('Понятное описание для игроков'));assert.ok(!md.includes(n.items[1].text));
   assert.deepEqual(releaseProgress(p,version.id),{done:1,total:2,percent:50});assert.equal(releaseTasks(p,version.id).length,2);
 });
-test('recorded release notes are immutable when tasks change, reopen or are removed',()=>{
+test('recorded release notes retain their saved text until explicitly regenerated',()=>{
   const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];
   assert.equal(saveReleaseDraft(p,version.id,'# Final report'),true);assert.equal(publishRelease(p,version.id,'# Final report','2026-10-30'),true);
   const snapshot=JSON.stringify(version.published);n.items[0].text='Changed';n.items[0].completed=false;n.items.splice(1,1);normalizeBoards(state);
-  assert.equal(JSON.stringify(version.published),snapshot);assert.equal(buildChangelog(p,version.id,t),'# Final report');assert.equal(saveReleaseDraft(p,version.id,'Overwrite'),false);assert.equal(publishRelease(p,version.id,'Again','2026-10-31'),false);
+  assert.equal(JSON.stringify(version.published),snapshot);assert.notEqual(buildChangelog(p,version.id,t),'# Final report');assert.equal(saveReleaseDraft(p,version.id,'Overwrite'),false);assert.equal(publishRelease(p,version.id,'Again','2026-10-31'),false);
   assert.equal(validateState(state),true);assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+});
+
+test('regenerating a released report includes edited and newly completed tasks and preserves release identity and date',()=>{
+  const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];
+  publishRelease(p,version.id,'# Previous report','2026-10-20');const previous=structuredClone(version);
+  n.items[0].text='Изменённая задача';n.items[0].releaseNote='Исправлен аукцион';n.items[0].changeType='fix';
+  n.items[1].completed=true;n.items[1].releaseNote='Добавлена история';n.items[1].changeType='feature';normalizeBoards(state);
+  assert.equal(regenerateReleaseReport(p,version.id,t),true);
+  assert.ok(version.published.markdown.includes('## Исправлено\n\n- Исправлен аукцион'));
+  assert.ok(version.published.markdown.includes('## Добавлено\n\n- Добавлена история'));
+  assert.equal(version.reportDraft,version.published.markdown);assert.equal(version.published.entries.length,2);
+  assert.equal(version.status,'released');assert.equal(version.releasedOn,previous.releasedOn);assert.equal(version.published.date,previous.published.date);assert.equal(version.id,previous.id);
+  n.items[0].completed=false;n.items.splice(1,1);normalizeBoards(state);regenerateReleaseReport(p,version.id,t);
+  assert.deepEqual(version.published.entries,[]);assert.ok(!version.published.markdown.includes('Исправлен аукцион'));
+  assert.equal(validateState(state),true);assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+  const html=versionsView(p,{releaseId:version.id,search:'',releaseDrafts:{}},t);
+  assert.ok(html.includes('data-action="generate-release-report"'));assert.ok(html.includes(t('generateReleaseReport')));
+});
+
+test('oversized regenerated reports leave the saved release untouched',()=>{
+  const {p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];
+  publishRelease(p,version.id,'# Saved','2026-10-20');
+  for(let i=0;i<60;i++)n.items.push({...n.items[0],id:'long-'+i,text:'x'.repeat(1000)});
+  const before=JSON.stringify(p);assert.equal(regenerateReleaseReport(p,version.id,t),false);assert.equal(JSON.stringify(p),before);
+});
+
+test('released dates can be corrected or marked unknown without changing the report or release status',()=>{
+  const {state,p}=fixture(),version=createRelease(p,{name:'v2.0'});
+  assert.equal(publishRelease(p,version.id,'# Notes',''),true);assert.equal(validateState(state),true);
+  const report=version.published.markdown;
+  assert.equal(updateRelease(p,version.id,{...version,releasedOn:'2026-10-18'}),true);
+  assert.equal(version.published.date,'2026-10-18');assert.equal(version.releasedOn,'2026-10-18');
+  const before=JSON.stringify(version);assert.equal(updateRelease(p,version.id,{...version,releasedOn:'2026-02-30'}),false);assert.equal(JSON.stringify(version),before);
+  assert.equal(updateRelease(p,version.id,{...version,releasedOn:''}),true);assert.equal(version.published.date,'');assert.equal(version.status,'released');assert.equal(version.published.markdown,report);
+  regenerateReleaseReport(p,version.id,t);assert.equal(version.releasedOn,'');assert.equal(version.published.date,'');
+  const html=versionsView(p,{releaseId:version.id,search:'',releaseDrafts:{}},t);assert.ok(html.includes('Дата выпуска: Неизвестно'));
+  assert.ok(versionsView(p,{releaseId:'',search:'',releaseDrafts:{}},t).includes('Дата выпуска: Неизвестно'));
+  assert.ok(releaseEditorFields(version,p,t).includes('name="unknownReleaseDate" checked'));
+  assert.equal(validateState(state),true);assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+});
+
+test('project canvas summarizes every version and the latest release independently of manual display order',()=>{
+  const {p}=fixture(),project=p.nodes.find(n=>n.type==='project');
+  assert.deepEqual(projectReleaseSummary(p),{total:0,latest:null,released:false});assert.ok(cardBody(project,p,t).includes('Пока нет'));
+  const older=createRelease(p,{name:'v1.9.0'}),newer=createRelease(p,{name:'v1.10.0'}),planned=createRelease(p,{name:'v2.0.0'});
+  assert.equal(projectReleaseSummary(p).latest.id,planned.id);
+  publishRelease(p,older.id,'# old','2026-10-20');publishRelease(p,newer.id,'# new','2026-10-20');
+  assert.equal(projectReleaseSummary(p).latest.id,newer.id);moveRelease(p,newer.id,older.id);assert.equal(projectReleaseSummary(p).latest.id,newer.id);
+  updateRelease(p,newer.id,{...newer,releasedOn:''});assert.equal(projectReleaseSummary(p).latest.id,newer.id);
+  const summary=projectReleaseSummary(p);assert.equal(summary.total,3);assert.equal(summary.released,true);
+  const html=cardBody(project,p,t);assert.ok(html.includes('Последний выпуск'));assert.ok(html.includes('v1.10.0'));assert.ok(html.includes('Всего версий'));assert.ok(html.includes('data-action="open-versions"'));
+  assert.ok(!cardBody(p.nodes.find(n=>n.type==='note'),p,t).includes('canvas-release-summary'));
 });
 test('deleting a version unlinks columns and tasks without deleting content, and note deletion removes only the stale link',()=>{
   const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];version.noteIds=['idea'];

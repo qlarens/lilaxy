@@ -6,6 +6,18 @@ const text=(value,max)=>typeof value==='string'&&value.length<=max;
 const date=value=>value===''||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 export const releaseTasks=(p,releaseId)=>tasks(p).filter(item=>item.releaseId===releaseId);
 export const releaseScope=(p,release)=>p.boards?.find(b=>b.id===release.scopeBoardId)?.name||'';
+export function projectReleaseSummary(p){
+  const versions=p.releases||[],released=versions.filter(r=>r.status==='released');
+  const candidates=released.length?released:versions,numbers=name=>name.match(/\d+(?:\.\d+)+/)?.[0].split('.').map(Number),useNumbers=candidates.every(r=>numbers(r.name));
+  const compareNames=(a,b)=>{
+    const left=numbers(a.name),right=numbers(b.name);
+    if(useNumbers)for(let i=0;i<Math.max(left.length,right.length);i++){const diff=(left[i]||0)-(right[i]||0);if(diff)return diff;}
+    const dateKey=released.length?'releasedOn':'targetDate';
+    return a[dateKey].localeCompare(b[dateKey])||a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id);
+  };
+  const latest=candidates.reduce((best,r)=>!best||compareNames(r,best)>0?r:best,null);
+  return {total:versions.length,latest,released:released.length>0};
+}
 export function moveRelease(p,releaseId,beforeId=null){
   const from=p.releases.findIndex(r=>r.id===releaseId);
   if(from<0||releaseId===beforeId||beforeId!==null&&!p.releases.some(r=>r.id===beforeId))return false;
@@ -33,7 +45,7 @@ export function validateProjectReleases(p){
     ids.add(release.id);
     if(release.published!==null){
       const snapshot=release.published;
-      if(!snapshot||release.status!=='released'||!text(snapshot.markdown,50000)||!date(snapshot.date)||!snapshot.date||!Array.isArray(snapshot.entries)||snapshot.entries.length>20000||!snapshot.entries.every(entry=>entry&&text(entry.text,1000)&&changeTypes.includes(entry.type)))return false;
+      if(!snapshot||release.status!=='released'||!text(snapshot.markdown,50000)||!date(snapshot.date)||!Array.isArray(snapshot.entries)||snapshot.entries.length>20000||!snapshot.entries.every(entry=>entry&&text(entry.text,1000)&&changeTypes.includes(entry.type)))return false;
     }else if(release.status==='released')return false;
   }
   for(const c of p.columns||[])if(c.releaseId!==undefined&&c.releaseId!==''&&!ids.has(c.releaseId))return false;
@@ -48,6 +60,7 @@ export function createRelease(p,values){
 export function updateRelease(p,releaseId,values){
   const current=p.releases.find(r=>r.id===releaseId);if(!current)return false;
   const next={...current,name:typeof values.name==='string'?values.name.trim():'',goal:typeof values.goal==='string'?values.goal.trim():'',targetDate:values.targetDate||'',scopeBoardId:values.scopeBoardId||'',noteIds:values.noteIds||[],status:current.published?'released':values.status||'planned'};
+  if(current.published&&values.releasedOn!==undefined){next.releasedOn=values.releasedOn;next.published={...current.published,date:values.releasedOn};}
   if(!validateProjectReleases({...p,releases:p.releases.map(r=>r===current?next:r)}))return false;
   Object.assign(current,next);return true;
 }
@@ -102,18 +115,26 @@ export function importColumnReleases(p,selectedKeys){
 }
 export function buildChangelog(p,releaseId,t){
   const release=p.releases.find(r=>r.id===releaseId);if(!release)return '';
-  if(release.published)return release.published.markdown;
   const items=releaseTasks(p,releaseId).filter(i=>i.status==='done');
   const blocks=[`# ${release.name}`,release.goal];
   for(const type of changeTypes){const rows=items.filter(i=>(i.changeType||'improvement')===type);if(rows.length)blocks.push(`## ${t('change_'+type)}\n\n`+rows.map(i=>'- '+(i.releaseNote?.trim()||i.text).replace(/\r?\n/g,' ')).join('\n'));}
   return blocks.filter(Boolean).join('\n\n');
+}
+export function regenerateReleaseReport(p,releaseId,t){
+  const release=p.releases.find(r=>r.id===releaseId);if(!release)return false;
+  const markdown=buildChangelog(p,releaseId,t);
+  if(!text(markdown,50000))return false;
+  const next={...release,reportDraft:markdown};
+  if(release.published)next.published={...release.published,markdown,entries:releaseTasks(p,releaseId).filter(i=>i.status==='done').map(i=>({text:i.releaseNote?.trim()||i.text,type:i.changeType||'improvement'}))};
+  if(!validateProjectReleases({...p,releases:p.releases.map(r=>r===release?next:r)}))return false;
+  Object.assign(release,next);return true;
 }
 export function saveReleaseDraft(p,releaseId,markdown){
   const release=p.releases.find(r=>r.id===releaseId);if(!release||release.published||!text(markdown,50000))return false;
   release.reportDraft=markdown;return true;
 }
 export function publishRelease(p,releaseId,markdown,publishedOn){
-  const release=p.releases.find(r=>r.id===releaseId);if(!release||release.published||!text(markdown,50000)||!date(publishedOn)||!publishedOn)return false;
+  const release=p.releases.find(r=>r.id===releaseId);if(!release||release.published||!text(markdown,50000)||!date(publishedOn))return false;
   const next={...release,published:{markdown,date:publishedOn,entries:releaseTasks(p,releaseId).filter(i=>i.status==='done').map(i=>({text:i.releaseNote?.trim()||i.text,type:i.changeType||'improvement'}))},status:'released',releasedOn:publishedOn,reportDraft:markdown};
   if(!validateProjectReleases({...p,releases:p.releases.map(r=>r===release?next:r)}))return false;
   Object.assign(release,next);return true;

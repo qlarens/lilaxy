@@ -1,5 +1,5 @@
 import { releaseOptions } from './release-views.js';
-import { previewColumnReleases } from './releases.js';
+import { previewColumnReleases,projectReleaseSummary } from './releases.js';
 import { taskBadges } from './task-details.js';
 import { sidebarView } from './sidebar.js';
 import { icon } from './icons.js';
@@ -9,7 +9,10 @@ function taskChart(p,t){const tasks=allTasks(p),counts=['todo','doing','done'].m
 export function button(action,name,label,extra='') {return `<button type="button" class="icon-button" data-action="${action}" title="${esc(label)}" aria-label="${esc(label)}" ${extra}>${icon(name)}</button>`;}
 export const tagsHtml=tags=>`<div class="tags">${tags.map((tag,i)=>`<span class="tag tag-${i%3}">${esc(tag)}</span>`).join('')}</div>`;
 export function cardBody(n,p,t) {
-  if(['project','note'].includes(n.type)) return `<p class="card-copy">${esc(n.body)}</p>${tagsHtml(n.tags)}`;
+  if(['project','note'].includes(n.type)) {
+    const summary=n.type==='project'?projectReleaseSummary(p):null;
+    return `<p class="card-copy">${esc(n.body)}</p>${tagsHtml(n.tags)}${summary?`<div class="canvas-release-summary"><button type="button" class="canvas-latest-release" data-action="${summary.latest?'open-release':'open-versions'}" ${summary.latest?`data-id="${esc(summary.latest.id)}"`:''}><span>${icon('versions')}<span>${t(summary.released?'latestProjectRelease':'latestProjectVersion')}</span></span><strong class="${summary.released?'is-released':''}">${esc(summary.latest?.name||t('noProjectVersions'))}</strong></button><button type="button" class="canvas-version-count" data-action="open-versions"><span>${t('projectVersionCount')}</span><strong>${summary.total}</strong>${icon('chevron')}</button></div>`:''}`;
+  }
   if(n.type==='tasks') return `<div class="canvas-board-summary">${boardProgress(p).map(board=>`<button class="canvas-board-row" data-action="open-board" data-id="${esc(board.id)}" title="${esc(board.name)}" aria-label="${esc(board.name)}: ${board.done}/${board.total} · ${t('completed')}">${boardMark(board)}<span class="canvas-board-name">${esc(board.name)}</span><span class="canvas-board-count">${board.done}/${board.total}</span></button>`).join('')}</div>`;
   if(n.type==='links') return `<div class="resource-links">${n.links.map(l=>`<a href="${esc(safeUrl(l.url)||'#')}" target="_blank" rel="noopener noreferrer">${icon('external')}<span>${esc(l.title)}</span></a>`).join('')}</div>`;
   if(n.type==='tags') return `${tagsHtml(n.tags)}<button class="text-button add-tag" data-action="edit-node" data-id="${esc(n.id)}">${icon('plus')}${t('addTag')}</button>`;

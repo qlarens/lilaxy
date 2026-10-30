@@ -1,6 +1,6 @@
-import { versionsView,releaseEditorFields,releaseImportFields } from './release-views.js';
+import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
 import { loadReleaseLayout,saveReleaseLayout,mountReleaseDrag } from './release-interactions.js';
-import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
+import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,regenerateReleaseReport,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
 import { taskFields,bindTaskFields,readTaskFields } from './task-details.js';
 import { mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
 import { loadSidebarPreference,saveSidebarPreference } from './sidebar.js';
@@ -181,13 +181,14 @@ function reorderVersion(id,beforeId){
 function editRelease(id){
  const current=project().releases.find(r=>r.id===id),draft=current||{name:'',scopeBoardId:'',noteIds:[],status:'planned'};
  openDialog({title:t(current?'editVersion':'newVersion'),body:releaseEditorFields(draft,project(),t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-release" data-id="${esc(id)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
-   const values={name:form.get('name'),goal:form.get('goal'),status:form.get('status'),scopeBoardId:form.get('scopeBoardId'),targetDate:form.get('targetDate'),noteIds:form.getAll('noteIds')};
+   const values={name:form.get('name'),goal:form.get('goal'),status:form.get('status'),scopeBoardId:form.get('scopeBoardId'),targetDate:form.get('targetDate'),noteIds:form.getAll('noteIds'),...(current?.published?{releasedOn:form.has('unknownReleaseDate')?'':form.get('releasedOn')}:{})};
    if(!values.name.trim()){const input=dialog().querySelector('[name=name]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
    const recordRelease=values.status==='released'&&!current?.published;
    if(recordRelease)values.status=current?.status||'planned';
    let result;closeDialog();mutate(()=>{result=current?updateRelease(project(),id,values):createRelease(project(),values);if(!current&&result){ui.releaseId=result.id;ui.view='versions';ui.search='';}});toast(t(result?'saved':'releaseInvalid'));
    if(result&&recordRelease)confirmPublishRelease(current?.id||result.id);
  }});
+ bindReleaseDateFields();
 }
 function importVersions(){
  const groups=previewColumnReleases(project()),pending=groups.some(g=>g.pending&&!g.ambiguous);
@@ -218,13 +219,20 @@ function downloadReleaseReport(id){
  const url=URL.createObjectURL(new Blob([currentReleaseReport(id)],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download='Dash-'+release.name.replace(/[^\p{L}\p{N}._-]+/gu,'-')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function bindReleaseDateFields(){
+ const input=dialog().querySelector('[name=releasedOn]'),unknown=dialog().querySelector('[name=unknownReleaseDate]');
+ if(!input||!unknown)return;
+ const update=()=>{input.disabled=unknown.checked;input.required=!unknown.checked;};
+ unknown.addEventListener('change',update);update();
+}
 function confirmPublishRelease(id){
  const release=project().releases.find(r=>r.id===id);if(!release||release.published)return;
  const stats=releaseProgress(project(),id),markdown=currentReleaseReport(id),now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  if(markdown.length>50000){toast(t('releaseReportTooLong'));return;}
- openDialog({title:t('publishVersion')+' · '+release.name,body:`<p class="column-hint">${t('releasePublishHint')}</p><label>${t('releaseDate')}<input type="date" name="date" value="${today}" required/></label>${stats.done<stats.total?`<label class="release-confirm-incomplete"><input type="checkbox" name="acceptIncomplete" required/><span>${t('releaseIncompleteHint')} (${stats.done}/${stats.total})</span></label>`:''}<label>${t('releaseReport')}<textarea readonly rows="8">${esc(markdown)}</textarea></label>`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('publishVersion')}</button>`,t,onSubmit:form=>{
-   closeDialog();mutate(()=>publishRelease(project(),id,markdown,form.get('date')));toast(t('releasePublished'));
+ openDialog({title:t('publishVersion')+' · '+release.name,body:`<p class="column-hint">${t('releasePublishHint')}</p>${releaseDateFields(today,t)}${stats.done<stats.total?`<label class="release-confirm-incomplete"><input type="checkbox" name="acceptIncomplete" required/><span>${t('releaseIncompleteHint')} (${stats.done}/${stats.total})</span></label>`:''}<label>${t('releaseReport')}<textarea readonly rows="8">${esc(markdown)}</textarea></label>`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('publishVersion')}</button>`,t,onSubmit:form=>{
+   let success;closeDialog();mutate(()=>{success=publishRelease(project(),id,markdown,form.has('unknownReleaseDate')?'':form.get('releasedOn'));});toast(t(success?'releasePublished':'releaseInvalid'));
  }});
+ bindReleaseDateFields();
 }
 
 document.addEventListener('click',e=>{
@@ -250,11 +258,12 @@ document.addEventListener('click',e=>{
   case 'new-release':editRelease();break;
   case 'edit-release':editRelease(id);break;
   case 'open-release':openRelease(id);break;
+  case 'open-versions':navigate('versions');break;
   case 'versions-list':ui.releaseId='';render();break;
   case 'release-layout':{const value=target.dataset.value;if(!['grid','list'].includes(value))break;const scroll=document.querySelector('.release-screen')?.scrollTop||0;ui.releaseLayout=value;saveReleaseLayout(localStorage,value);renderView();const screen=document.querySelector('.release-screen');if(screen)screen.scrollTop=scroll;document.querySelector(`.release-layout-switch [data-value="${value}"]`)?.focus({preventScroll:true});break;}
   case 'import-releases':importVersions();break;
   case 'view-release-board':openVersionBoard(id);break;
-  case 'generate-release-report':ui.releaseDrafts[id]=buildChangelog(project(),id,t);renderView();break;
+  case 'generate-release-report':{if(buildChangelog(project(),id,t).length>50000){toast(t('releaseReportTooLong'));break;}let success;mutate(()=>{success=regenerateReleaseReport(project(),id,t);if(success)delete ui.releaseDrafts[id];});toast(t(success?'saved':'releaseInvalid'),success);break;}
   case 'save-release-report':saveVersionReport(id);break;
   case 'copy-release-report':copyReleaseReport(id);break;
   case 'download-release-report':downloadReleaseReport(id);break;

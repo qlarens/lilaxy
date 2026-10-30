@@ -375,3 +375,20 @@ dialog:has(.md-field){width:680px}
 .release-grid.is-list .release-card.release-drop-after::after{top:auto;bottom:-7px}
 @media(max-width:1100px){.release-page-actions>div{justify-content:flex-start}.release-grid.is-list .release-card{grid-template-columns:minmax(0,1fr) 130px;grid-template-areas:'top footer' 'name progress';column-gap:18px}.release-grid.is-list .release-card-bottom{justify-content:flex-end}}
 @media(max-width:540px){.release-grid.is-list .release-card{grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'name' 'progress' 'footer';gap:10px;padding:14px}.release-grid.is-list .release-open{padding-left:0}.release-grid.is-list .release-card-bottom{justify-content:space-between}.release-page-actions>div{gap:7px}.release-layout-switch{width:100%}.release-layout-switch button{flex:1;justify-content:center}}
+.release-regenerate-button{max-width:100%;margin-bottom:14px;font-size:10px;text-align:left;line-height:1.5}
+.release-regenerate-button .icon{width:15px;height:15px}
+.canvas-release-summary{display:flex;flex-direction:column;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.canvas-latest-release{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;min-width:0}
+.canvas-latest-release>span{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:10px}
+.canvas-latest-release .icon{width:14px;height:14px}
+.canvas-latest-release>strong{font-size:13px;font-weight:550;overflow-wrap:anywhere;max-width:100%}
+.canvas-latest-release>strong.is-released{color:var(--green)}
+.canvas-latest-release:hover>strong{color:var(--accent-strong)}
+.canvas-version-count{display:flex;align-items:center;gap:9px;color:var(--muted);text-align:left;font-size:10px;width:100%}
+.canvas-version-count strong{margin-left:auto;color:var(--text);font-size:12px;font-weight:550;font-variant-numeric:tabular-nums}
+.canvas-version-count .icon{width:12px;height:12px;color:var(--faint)}
+.canvas-version-count:hover{color:var(--accent-strong)}
+.release-date-fields{display:flex;flex-direction:column;gap:10px}
+.dialog-body .release-date-unknown{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:11px}
+.dialog-body .release-date-unknown input{appearance:auto;width:16px;height:16px;min-width:16px;margin:0;padding:0;accent-color:var(--accent)}
+.release-date-fields input:disabled{opacity:.45}
