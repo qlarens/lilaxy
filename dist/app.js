@@ -1,5 +1,5 @@
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,moveTask,statusColumn,columnStatus } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus } from './model.js';
 import { icon } from './icons.js';
 import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions } from './views.js';
 import { mountCanvas } from './canvas.js';
@@ -88,6 +88,17 @@ function editColumn(id){
   const update=()=>{const status=columnStatus(input.value);preview.textContent=t(status==='done'?'columnDoneHint':status==='doing'?'columnDoingHint':status==='todo'?'columnTodoHint':'columnCustomHint');};
   input.addEventListener('input',update);update();
 }
+function removeColumn(id){
+  const p=project(),column=p.columns.find(c=>c.id===id);if(!column)return;
+  const others=p.columns.filter(c=>c.id!==id),count=allTasks(p).filter(item=>item.columnId===id).length;
+  const destination=count?(others.length?`<label>${t('moveColumnTasks')}<select name="targetId" required>${columnOptions({columns:others},others[0].id)}</select></label><p class="column-hint">${t('columnMoveStatusHint')}</p>`:`<p class="column-hint">${t('lastColumnTasksHint')}</p><label>${t('columnName')}<input name="replacementName" value="${esc(t('preservedTasksColumn'))}" maxlength="200" required autofocus autocomplete="off"/></label><p class="column-hint">${t('columnTypeHint')}</p>`):'';
+  openDialog({title:t('deleteColumn'),subtitle:column.name,body:`<p class="confirm-copy">${t(count?'deleteColumnKeepTasks':'deleteEmptyColumn')}</p>${count?`<p class="column-hint">${t('taskCount')}: ${count}</p>`:''}${destination}`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="danger-button">${t('deleteColumn')}</button>`,t,onSubmit:form=>{
+    const replacement=form.get('replacementName');
+    if(replacement!==null&&!replacement.trim()){const input=dialog().querySelector('[name="replacementName"]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
+    closeDialog();mutate(()=>deleteColumn(p,id,form.get('targetId'),replacement));
+    const focus=document.querySelector('.board-actions [data-action="new-column"]');focus?.focus({preventScroll:true});toast(t('deleted'),true);
+  }});
+}
 function quickTask(columnId,id,nodeId){const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
   openDialog({title:t(current?'edit':'quickTask'),body:`<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(current?.text||'')}"/></label><label>${t('column')}<select name="columnId">${columnOptions(project(),current?.columnId||columnId||project().columns[0].id)}</select></label>`,footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
     const text=form.get('text').trim();if(!text)return;closeDialog();mutate(()=>{if(current){current.text=text;moveTask(project(),n.id,current.id,form.get('columnId'));}else{let target=project().nodes.find(n=>n.type==='tasks');if(!target){target=createNode('tasks',t('tasks'),750,100);project().nodes.push(target);}const item={id:uid(),text,status:'todo'};target.items.push(item);moveTask(project(),target.id,item.id,form.get('columnId'));}});toast(t('saved'));
@@ -124,6 +135,8 @@ document.addEventListener('click',e=>{
   case 'delete-task':closeDialog();mutate(()=>node(target.dataset.node).items=node(target.dataset.node).items.filter(i=>i.id!==id));toast(t('deleted'),true);break;
   case 'new-column':editColumn();break;
   case 'rename-column':editColumn(id);break;
+  case 'column-menu':{const column=project().columns.find(c=>c.id===id);if(column)popover(`<div class="menu-caption">${esc(column.name)}</div>${menuItem('rename-column','note',t('renameColumn'),'',`data-id="${esc(id)}"`)}${menuItem('delete-column','trash',t('deleteColumn'),'',`data-id="${esc(id)}"`)}`,target);break;}
+  case 'delete-column':removeColumn(id);break;
   case 'quick-task':quickTask(target.dataset.column);break;
   case 'edit-task':quickTask(null,id,target.dataset.node);break;
   case 'close-dialog':closeDialog();break;

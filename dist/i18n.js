@@ -35,4 +35,25 @@ Object.assign(uk,{
   columnCustomHint:'Звичайна колонка. Завдання в ній залишаються відкритими.'
 });
 export const languages = {ru,en,uk};
+Object.assign(ru,{
+  columnMenu:'Меню колонки',deleteColumn:'Удалить колонку',deleteEmptyColumn:'Удалить эту пустую колонку? Действие можно отменить.',
+  deleteColumnKeepTasks:'Колонка будет удалена, а её задачи сохранятся в другой колонке. Действие можно отменить.',
+  moveColumnTasks:'Перенести задачи в колонку',columnMoveStatusHint:'Задачи получат статус выбранной колонки. Обычная колонка оставит их открытыми.',
+  lastColumnTasksHint:'Это последняя колонка. Для сохранения задач будет создана новая колонка с указанным ниже названием. Её название определит статус задач; обычное название оставит их открытыми.',
+  preservedTasksColumn:'Сохранённые задачи',noColumns:'Колонок пока нет',noColumnsHint:'Добавьте колонку, чтобы организовать задачи.'
+});
+Object.assign(en,{
+  columnMenu:'Column menu',deleteColumn:'Delete column',deleteEmptyColumn:'Delete this empty column? You can undo this action.',
+  deleteColumnKeepTasks:'The column will be deleted and its tasks kept in another column. You can undo this action.',
+  moveColumnTasks:'Move tasks to column',columnMoveStatusHint:'Tasks will take the selected column’s status. Custom columns keep them open.',
+  lastColumnTasksHint:'This is the last column. A new column with the name below will be created to keep its tasks. Its name determines task status; a custom name keeps them open.',
+  preservedTasksColumn:'Saved tasks',noColumns:'No columns yet',noColumnsHint:'Add a column to organize your tasks.'
+});
+Object.assign(uk,{
+  columnMenu:'Меню колонки',deleteColumn:'Видалити колонку',deleteEmptyColumn:'Видалити цю порожню колонку? Дію можна скасувати.',
+  deleteColumnKeepTasks:'Колонку буде видалено, а її завдання збережено в іншій колонці. Дію можна скасувати.',
+  moveColumnTasks:'Перенести завдання в колонку',columnMoveStatusHint:'Завдання отримають статус вибраної колонки. Звичайна колонка залишить їх відкритими.',
+  lastColumnTasksHint:'Це остання колонка. Для збереження завдань буде створено нову колонку з назвою нижче. Її назва визначить статус завдань; звичайна назва залишить їх відкритими.',
+  preservedTasksColumn:'Збережені завдання',noColumns:'Колонок поки немає',noColumnsHint:'Додайте колонку, щоб упорядкувати завдання.'
+});
 export const translate = (lang, key) => (languages[lang] || ru)[key] || ru[key] || key;

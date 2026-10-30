@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed,loadState,validateState,normalizeBoards,createColumn,columnStatus,moveTask,renameColumn,statusColumn,progress,reconcileTasks } from '../dist/model.js';
+import { seed,loadState,validateState,normalizeBoards,createColumn,columnStatus,moveTask,renameColumn,deleteColumn,statusColumn,progress,reconcileTasks } from '../dist/model.js';
 import { boardView } from '../dist/views.js';
 import { translate } from '../dist/i18n.js';
 
@@ -84,4 +84,70 @@ test('large numbers of columns are supported independently per project',()=>{
   const {state,p}=fixture();for(let i=0;i<350;i++)p.columns.push(createColumn(`Колонка ${i}`));
   assert.equal(validateState(state),true);assert.equal(state.projects[1].columns.length,3);
   assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+});
+
+test('any column type can be deleted while its tasks move to the selected destination',()=>{
+  for(const name of ['Запланировано','В работе','Готово','Идеи']){
+    const {state,p,n}=fixture(),source=createColumn(name),destination=p.columns.find(c=>columnStatus(c.name)==='doing');
+    p.columns.push(source);moveTask(p,n.id,n.items[0].id,source.id);
+    const before=n.items.map(i=>[i.id,i.text]),otherProject=structuredClone(state.projects[1]);
+    assert.equal(deleteColumn(p,source.id,destination.id),true);
+    normalizeBoards(state);
+    assert.ok(!p.columns.some(c=>c.id===source.id));
+    assert.deepEqual(n.items.map(i=>[i.id,i.text]),before);
+    assert.equal(n.items[0].columnId,destination.id);assert.equal(n.items[0].status,'doing');
+    assert.equal(validateState(state),true);assert.deepEqual(state.projects[1],otherProject);
+    assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+  }
+});
+
+test('deleting a duplicate name affects only the selected column, including tasks hidden by search',()=>{
+  const {state,p,n}=fixture(),first=createColumn('Готово'),second=createColumn('Готово');p.columns.push(first,second);
+  moveTask(p,n.id,n.items[0].id,first.id);moveTask(p,n.id,n.items[1].id,second.id);moveTask(p,n.id,n.items[2].id,first.id);
+  const destination=createColumn('Архив');p.columns.push(destination);
+  assert.equal(deleteColumn(p,first.id,destination.id),true);normalizeBoards(state);
+  assert.equal(n.items[1].columnId,second.id);assert.equal(n.items[1].status,'done');
+  for(const item of [n.items[0],n.items[2]]){assert.equal(item.columnId,destination.id);assert.equal(item.status,'todo');}
+  assert.equal(progress(p).done,1);
+});
+
+test('the final empty column can be deleted and stays deleted after reloading',()=>{
+  const {state,p,n}=fixture();n.items=[];
+  for(const column of [...p.columns])assert.equal(deleteColumn(p,column.id),true);
+  normalizeBoards(state);assert.deepEqual(p.columns,[]);assert.equal(validateState(state),true);
+  const restored=loadState({getItem:()=>JSON.stringify(state)}).state;assert.deepEqual(restored,state);
+  const html=boardView(p,{search:''},key=>translate('ru',key));assert.ok(html.includes('Колонок пока нет'));assert.ok(html.includes('data-action="new-column"'));assert.ok(!html.includes('class="kanban-column"'));
+  n.items=reconcileTasks('Новая задача',n.items);normalizeBoards(state);
+  assert.equal(p.columns.length,1);assert.equal(columnStatus(p.columns[0].name),'todo');assert.equal(n.items[0].columnId,p.columns[0].id);
+});
+
+test('deleting the last populated column preserves every task in an explicitly named replacement',()=>{
+  const {state,p,n}=fixture(),source=p.columns[0];
+  for(const item of n.items)moveTask(p,n.id,item.id,source.id);
+  for(const column of [...p.columns].filter(c=>c.id!==source.id))deleteColumn(p,column.id);
+  const before=JSON.stringify(state);
+  assert.equal(deleteColumn(p,source.id,null,'Готово'),true);normalizeBoards(state);
+  assert.equal(p.columns.length,1);assert.notEqual(p.columns[0].id,source.id);assert.equal(progress(p).done,3);
+  assert.ok(n.items.every(i=>i.columnId===p.columns[0].id));assert.equal(validateState(state),true);
+  assert.deepEqual(loadState({getItem:()=>before}).state,JSON.parse(before));
+});
+
+test('invalid deletion destinations leave the workspace untouched',()=>{
+  const {state,p,n}=fixture(),source=p.columns.find(c=>c.id===n.items[0].columnId),before=JSON.stringify(state);
+  for(const args of [['missing'],[source.id,source.id],[source.id,'missing'],[source.id]]){
+    assert.equal(deleteColumn(p,...args),false);assert.equal(JSON.stringify(state),before);
+  }
+  for(const column of [...p.columns].filter(c=>c.id!==source.id)){
+    for(const item of n.items)moveTask(p,n.id,item.id,source.id);
+    deleteColumn(p,column.id);
+  }
+  const final=JSON.stringify(state);
+  for(const name of [undefined,'   ','x'.repeat(201)]){assert.equal(deleteColumn(p,source.id,null,name),false);assert.equal(JSON.stringify(state),final);}
+});
+
+test('every column exposes its menu regardless of its type or filtered card count',()=>{
+  const {p}=fixture();p.columns.push(createColumn('Идеи <test>'));
+  const html=boardView(p,{search:'no matching task'},key=>translate('ru',key));
+  assert.equal((html.match(/data-action="column-menu"/g)||[]).length,p.columns.length);
+  assert.ok(html.includes('Меню колонки: Идеи &lt;test&gt;'));
 });

@@ -45,6 +45,21 @@ export function renameColumn(project,columnId,name) {
   }
   return true;
 }
+export function deleteColumn(project,columnId,targetId,replacementName) {
+  if(!project.columns.some(c=>c.id===columnId))return false;
+  const tasks=allTasks(project).filter(item=>item.columnId===columnId);
+  let target;
+  if(tasks.length){
+    target=project.columns.find(c=>c.id===targetId&&c.id!==columnId);
+    if(!target){
+      if(project.columns.length!==1||targetId||typeof replacementName!=='string'||!replacementName.trim()||replacementName.trim().length>200)return false;
+      target=createColumn(replacementName);project.columns.push(target);
+    }
+    for(const item of tasks)moveTask(project,item.nodeId,item.id,target.id);
+  }
+  project.columns=project.columns.filter(c=>c.id!==columnId);
+  return true;
+}
 export function progress(project) { const tasks=allTasks(project),done=tasks.filter(t=>t.status==='done').length; return {total:tasks.length,done,percent:tasks.length ? Math.round(done/tasks.length*100) : 0}; }
 export function seed() {
   const now=new Date().toISOString();
@@ -71,7 +86,7 @@ export function validateState(s) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
     const columnIds=new Set();
     if(p.columns!==undefined){
-      if(!Array.isArray(p.columns)||!p.columns.length)return false;
+      if(!Array.isArray(p.columns))return false;
       for(const c of p.columns){if(!c||!string(c.id,100)||!c.id||columnIds.has(c.id)||!string(c.name,200)||!c.name.trim())return false;columnIds.add(c.id);}
     }
     projectIds.add(p.id); const ids=new Set();
