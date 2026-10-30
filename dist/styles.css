@@ -194,7 +194,9 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 .task-badge .icon{width:13px;height:13px}
 .task-insert-marker{position:relative;flex:0 0 0;height:0;margin-bottom:-8px;pointer-events:none;z-index:1}
 .task-insert-marker::after{content:'';position:absolute;top:-5px;left:0;right:0;height:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 7px var(--accent-soft)}
-.task-status-fields,.task-dates{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
+.task-status-fields,.task-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+.task-status-fields>label,.task-dates>label{min-width:0}
+.dialog-body .task-dates input{min-width:0;max-width:100%}
 .dialog-body label.task-complete-label{flex-direction:row;align-items:center;gap:9px;min-height:44px;color:var(--text);font-size:12px}
 .task-todos{border:0;padding:0;margin:0;min-width:0}
 .task-todos legend{padding:0;margin-bottom:12px;font-size:12px;color:var(--muted)}
