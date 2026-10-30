@@ -387,6 +387,13 @@ dialog:has(.md-field){width:680px}
 .canvas-board-release:hover,.canvas-board-release:hover>strong{color:var(--accent-strong)}
 .release-total{display:block;margin-top:8px;font-size:10px;color:var(--muted)}
 .release-total strong{font-size:12px;color:var(--text);font-weight:550;font-variant-numeric:tabular-nums}
+.board-tab{position:relative;cursor:grab}
+.board-tab[draggable=true]:active{cursor:grabbing}
+.board-tabs.is-reordering{user-select:none}
+.board-tab.being-dragged{opacity:.35;border-style:dashed}
+.board-tab.board-drop-before::before,.board-tab.board-drop-after::after{content:'';position:absolute;top:3px;bottom:3px;width:3px;border-radius:3px;background:var(--accent);pointer-events:none}
+.board-tab.board-drop-before::before{left:-3px}
+.board-tab.board-drop-after::after{right:-3px}
 .release-date-fields{display:flex;flex-direction:column;gap:10px}
 .dialog-body .release-date-unknown{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:11px}
 .dialog-body .release-date-unknown input{appearance:auto;width:16px;height:16px;min-width:16px;margin:0;padding:0;accent-color:var(--accent)}

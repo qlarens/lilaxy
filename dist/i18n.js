@@ -111,3 +111,7 @@ Object.assign(en,{"unknownDate":"Unknown","latestProjectRelease":"Latest release
 Object.assign(ru,{"latestBoardReleases":"Последние выпуски","noBoardReleases":"Нет выпусков"});
 Object.assign(uk,{"latestBoardReleases":"Останні випуски","noBoardReleases":"Немає випусків"});
 Object.assign(en,{"latestBoardReleases":"Latest releases","noBoardReleases":"No releases yet"});
+
+Object.assign(ru,{"boardReorderHint":"Перетащите для изменения порядка досок. С клавиатуры: Alt + ← / →"});
+Object.assign(uk,{"boardReorderHint":"Перетягніть для зміни порядку дощок. З клавіатури: Alt + ← / →"});
+Object.assign(en,{"boardReorderHint":"Drag to reorder boards. Keyboard: Alt + ← / →"});

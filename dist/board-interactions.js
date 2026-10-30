@@ -1,3 +1,54 @@
+let suppressBoardTabClickUntil=0;
+export function mountBoardTabDrag(container,{onMove}){
+  if(!container)return ()=>{};
+  let source=null,allowed=false,point=null,beforeId=null,valid=false,frame=0;
+  const listeners=[],tabs=()=>[...container.querySelectorAll('.board-tab')];
+  const clearMarker=()=>tabs().forEach(tab=>tab.classList.remove('board-drop-before','board-drop-after'));
+  const place=()=>{
+    clearMarker();valid=false;
+    if(!point)return;
+    const hit=container.ownerDocument.elementFromPoint(point.x,point.y);
+    if(!hit||!container.contains(hit))return;
+    if(hit.closest('.board-tab')===source){beforeId=source.dataset.id;valid=true;return;}
+    const others=tabs().filter(tab=>tab!==source),distance=tab=>{const r=tab.getBoundingClientRect();return Math.max(r.left-point.x,0,point.x-r.right);};
+    if(!others.length)return;
+    const target=others.reduce((best,tab)=>distance(tab)<distance(best)?tab:best),r=target.getBoundingClientRect(),after=point.x>r.left+r.width/2;
+    beforeId=after?(others[others.indexOf(target)+1]?.dataset.id??null):target.dataset.id;valid=true;
+    target.classList.add(after?'board-drop-after':'board-drop-before');
+  };
+  const clean=()=>{cancelAnimationFrame(frame);frame=0;clearMarker();source?.classList.remove('being-dragged');source=null;point=null;allowed=false;valid=false;container.classList.remove('is-reordering');};
+  const scroll=()=>{
+    if(!source||!point)return;
+    const r=container.getBoundingClientRect(),old=container.scrollLeft;
+    container.scrollLeft+=point.x<r.left+32?-10:point.x>r.right-32?10:0;
+    if(container.scrollLeft!==old)place();
+    frame=requestAnimationFrame(scroll);
+  };
+  const listen=(name,fn,capture=false)=>{container.addEventListener(name,fn,capture);listeners.push([name,fn,capture]);};
+  listen('pointerdown',e=>{allowed=e.button===0&&e.pointerType==='mouse'&&!!e.target.closest('.board-tab');});
+  listen('dragstart',e=>{
+    const tab=e.target.closest('.board-tab');if(!tab||!allowed){e.preventDefault();return;}
+    source=tab;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',tab.dataset.id);
+    source.classList.add('being-dragged');container.classList.add('is-reordering');
+  });
+  listen('dragover',e=>{if(!source)return;e.preventDefault();e.dataTransfer.dropEffect='move';point={x:e.clientX,y:e.clientY};place();if(!frame)frame=requestAnimationFrame(scroll);});
+  listen('dragleave',e=>{if(!container.contains(e.relatedTarget)){point=null;valid=false;clearMarker();cancelAnimationFrame(frame);frame=0;}});
+  listen('drop',e=>{
+    if(!source)return;e.preventDefault();e.stopPropagation();point={x:e.clientX,y:e.clientY};place();
+    const id=source.dataset.id,destination=beforeId,commit=valid&&id!==destination;
+    suppressBoardTabClickUntil=performance.now()+250;clean();if(commit)onMove(id,destination);
+  });
+  listen('dragend',()=>{if(source)suppressBoardTabClickUntil=performance.now()+250;clean();});
+  listen('click',e=>{if(performance.now()<suppressBoardTabClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+  listen('keydown',e=>{
+    const tab=e.target.closest('.board-tab');if(!tab||!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();const items=tabs(),index=items.indexOf(tab);
+    if(e.key==='ArrowLeft'&&index>0)onMove(tab.dataset.id,items[index-1].dataset.id);
+    if(e.key==='ArrowRight'&&index<items.length-1)onMove(tab.dataset.id,items[index+2]?.dataset.id??null);
+  });
+  return ()=>{clean();for(const args of listeners)container.removeEventListener(...args);};
+}
+
 // Pan only empty board space; task dragging and controls retain their own gestures.
 export function mountBoardPan(board){
   let pointer=null;

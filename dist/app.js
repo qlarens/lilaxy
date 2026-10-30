@@ -2,17 +2,17 @@ import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields 
 import { loadReleaseLayout,saveReleaseLayout,mountReleaseDrag } from './release-interactions.js';
 import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,regenerateReleaseReport,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
 import { taskFields,bindTaskFields,readTaskFields } from './task-details.js';
-import { mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
+import { mountBoardTabDrag,mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
 import { loadSidebarPreference,saveSidebarPreference } from './sidebar.js';
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,setTaskCompleted } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,moveBoard,setTaskCompleted } from './model.js';
 import { icon } from './icons.js';
 import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const loaded=loadState(localStorage);
-let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup;
+let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup,boardTabCleanup;
 const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
 const t=key=>translate(state.lang,key);
 const project=()=>state.projects.find(p=>p.id===state.activeProject);
@@ -44,6 +44,7 @@ function syncSidebar(){
 matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
 function renderView(){
   releaseDragCleanup?.();releaseDragCleanup=null;
+  boardTabCleanup?.();boardTabCleanup=null;
   canvasApi.destroy?.();const p=project(),view=document.querySelector('#view');
   view.innerHTML=ui.view==='canvas'?canvasView(p,ui,t):ui.view==='notes'?notesView(p,ui,t):ui.view==='tasks'?boardView(p,ui,t):ui.view==='versions'?versionsView(p,ui,t):overviewView(state,p,ui,t);
   if(ui.view==='canvas'){
@@ -163,6 +164,16 @@ function setTaskColumn(nodeId,id,columnId,before=null){const scroll=document.que
 function bindBoard(){
  const board=document.querySelector('.board-scroll');
  mountBoardPan(board);mountTaskDrag(board,{onOpen:(id,nodeId)=>quickTask(null,id,nodeId),onMove:setTaskColumn});
+ boardTabCleanup=mountBoardTabDrag(document.querySelector('.board-tabs'),{onMove:reorderBoard});
+}
+function reorderBoard(id,beforeId){
+ const p=project(),index=p.boards.findIndex(board=>board.id===id);
+ if(index<0||id===beforeId||(p.boards[index+1]?.id??null)===beforeId)return;
+ const scroll=document.querySelector('.board-tabs')?.scrollLeft||0;
+ mutate(()=>moveBoard(p,id,beforeId));
+ const tabs=document.querySelector('.board-tabs');if(tabs)tabs.scrollLeft=scroll;
+ [...(tabs?.querySelectorAll('.board-tab')||[])].find(tab=>tab.dataset.id===id)?.focus({preventScroll:true});
+ toast(t('saved'),true);
 }
 
 function openRelease(id){

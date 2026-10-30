@@ -29,6 +29,12 @@ export function updateBoard(project,id,name,icon,color) {
   if(!board||typeof name!=='string'||!name.trim()||name.trim().length>200||!boardIcons.includes(icon)||!boardColors.includes(color))return false;
   Object.assign(board,{name:name.trim(),icon,color});return true;
 }
+export function moveBoard(project,boardId,beforeId=null){
+  const from=project.boards.findIndex(board=>board.id===boardId);
+  if(from<0||boardId===beforeId||beforeId!==null&&!project.boards.some(board=>board.id===beforeId)||(project.boards[from+1]?.id??null)===beforeId)return false;
+  const [board]=project.boards.splice(from,1),to=beforeId===null?project.boards.length:project.boards.findIndex(board=>board.id===beforeId);
+  project.boards.splice(to,0,board);return true;
+}
 export function columnStatus(name) {
   const normalized=name.trim().toLocaleLowerCase();
   return ['todo','doing','done'].find(status=>Object.values(columnNames).some(names=>names[status].toLocaleLowerCase()===normalized)) || null;
