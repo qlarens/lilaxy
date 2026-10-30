@@ -57,7 +57,7 @@ test('custom columns and membership survive save, import, checklist edits and un
   assert.equal(n.items.at(-1).status,'todo');assert.ok(n.items.at(-1).columnId);
   assert.deepEqual(loadState({getItem:()=>saved}).state,restored);
   const html=boardView(p,{search:''},key=>translate('ru',key));
-  assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));assert.ok(html.includes('data-task-column='));
+  assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));assert.ok(!html.includes('data-task-column='));assert.ok(html.includes('data-action="edit-task"'));
   assert.equal(validateState(state),true);
 });
 

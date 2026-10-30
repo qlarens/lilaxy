@@ -1,3 +1,4 @@
+import { mountBoardPan,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
 import { loadSidebarPreference,saveSidebarPreference } from './sidebar.js';
 import { translate } from './i18n.js';
 import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard } from './model.js';
@@ -20,9 +21,9 @@ function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(s
 function mutate(fn,redraw=true){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function toast(message,undo=false){clearTimeout(toastTimer);const el=document.querySelector('#toast');el.innerHTML=`${icon('check')}<span>${esc(message)}</span>${undo?`<button data-action="undo">${t('undo')}</button>`:''}`;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
 function render(){
- const board=document.querySelector('.board-scroll'),scroll=board?{x:board.scrollLeft,y:board.scrollTop,boardId:board.dataset.board}:null;
+ const scroll=captureBoardScroll(document.querySelector('.board-scroll'));
  canvasApi.destroy?.();applyTheme();document.querySelector('#app').innerHTML=shell(state,ui,t);syncSidebar();document.querySelector('.header-actions [data-action="add-menu"]').setAttribute('aria-label',t('newCard'));renderView();
- const nextBoard=document.querySelector('.board-scroll');if(scroll&&nextBoard&&nextBoard.dataset.board===scroll.boardId){nextBoard.scrollLeft=scroll.x;nextBoard.scrollTop=scroll.y;}
+ restoreBoardScroll(document.querySelector('.board-scroll'),scroll);
 }
 function syncSidebar(){
  const mobile=matchMedia('(max-width:760px)').matches,minimised=ui.sidebarMinimised&&!mobile,sidebar=document.querySelector('.sidebar');
@@ -142,6 +143,7 @@ function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui
 function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
 function setTaskColumn(nodeId,id,columnId){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
 function bindBoard(){let dragged;
+ mountBoardPan(document.querySelector('.board-scroll'));
  document.querySelectorAll('.kanban-card').forEach(el=>{el.addEventListener('dragstart',e=>{dragged={id:el.dataset.taskId,nodeId:el.dataset.node};e.dataTransfer.setData('text/plain',JSON.stringify(dragged));e.dataTransfer.effectAllowed='move';el.classList.add('being-dragged');});el.addEventListener('dragend',()=>{dragged=null;el.classList.remove('being-dragged');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});});
  document.querySelectorAll('.kanban-column').forEach(col=>{col.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move';col.classList.add('drag-over');}});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('drag-over');});col.addEventListener('drop',e=>{e.preventDefault();if(dragged)setTaskColumn(dragged.nodeId,dragged.id,col.dataset.column);});});
 }
@@ -195,7 +197,6 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item)setTaskStatus(e.target.dataset.node,item.id,e.target.checked?'done':'todo');}
- if(e.target.dataset.taskColumn)setTaskColumn(e.target.dataset.node,e.target.dataset.taskColumn,e.target.value);
 });
 document.querySelector('#import-file').addEventListener('change',async e=>{
  try{const file=e.target.files[0];if(!file)return;if(file.size>15*1024*1024)throw Error();const data=JSON.parse(await file.text());if(!validateState(data))throw Error();pendingImport=data;confirmAction(t('import'),t('importConfirm'),()=>{mutate(()=>{state=pendingImport;ui.camera.initialized=false;ui.search='';ui.selected=null;});pendingImport=null;toast(t('imported'));},t('replace'));}
