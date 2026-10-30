@@ -18,6 +18,15 @@ export function projectReleaseSummary(p){
   const latest=candidates.reduce((best,r)=>!best||compareNames(r,best)>0?r:best,null);
   return {total:versions.length,latest,released:released.length>0};
 }
+export function boardReleaseSummaries(p){
+  const versions=p.releases||[],known=new Set(versions.map(r=>r.id)),links=new Map((p.boards||[]).map(board=>[board.id,new Set()]));
+  const link=(boardId,releaseId)=>{if(known.has(releaseId))links.get(boardId)?.add(releaseId);};
+  for(const release of versions)link(release.scopeBoardId,release.id);
+  const columnBoards=new Map((p.columns||[]).map(column=>[column.id,column.boardId||p.activeBoard]));
+  for(const column of p.columns||[])link(columnBoards.get(column.id),column.releaseId);
+  for(const task of tasks(p))link(columnBoards.get(task.columnId),task.releaseId);
+  return (p.boards||[]).filter(board=>links.get(board.id).size).map(board=>({boardId:board.id,name:board.name,latest:projectReleaseSummary({...p,releases:versions.filter(r=>r.status==='released'&&links.get(board.id).has(r.id))}).latest}));
+}
 export function moveRelease(p,releaseId,beforeId=null){
   const from=p.releases.findIndex(r=>r.id===releaseId);
   if(from<0||releaseId===beforeId||beforeId!==null&&!p.releases.some(r=>r.id===beforeId))return false;

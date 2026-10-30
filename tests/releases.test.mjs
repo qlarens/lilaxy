@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,createColumn,createNode,normalizeBoards,loadState,validateState} from '../dist/model.js';
-import {columnReleaseHint,previewColumnReleases,importColumnReleases,createRelease,updateRelease,removeRelease,releaseTasks,releaseProgress,buildChangelog,saveReleaseDraft,publishRelease,defaultTaskRelease,regenerateReleaseReport,projectReleaseSummary,moveRelease} from '../dist/releases.js';
+import {columnReleaseHint,previewColumnReleases,importColumnReleases,createRelease,updateRelease,removeRelease,releaseTasks,releaseProgress,buildChangelog,saveReleaseDraft,publishRelease,defaultTaskRelease,regenerateReleaseReport,projectReleaseSummary,boardReleaseSummaries,moveRelease} from '../dist/releases.js';
 import {versionsView,releaseEditorFields,releaseImportFields} from '../dist/release-views.js';
 import {boardView,cardBody} from '../dist/views.js';
 import {translate} from '../dist/i18n.js';
@@ -107,15 +107,40 @@ test('released dates can be corrected or marked unknown without changing the rep
 
 test('project canvas summarizes every version and the latest release independently of manual display order',()=>{
   const {p}=fixture(),project=p.nodes.find(n=>n.type==='project');
-  assert.deepEqual(projectReleaseSummary(p),{total:0,latest:null,released:false});assert.ok(cardBody(project,p,t).includes('Пока нет'));
-  const older=createRelease(p,{name:'v1.9.0'}),newer=createRelease(p,{name:'v1.10.0'}),planned=createRelease(p,{name:'v2.0.0'});
+  assert.deepEqual(projectReleaseSummary(p),{total:0,latest:null,released:false});assert.ok(cardBody(project,p,t).includes('Нет выпусков'));
+  const scopeBoardId=p.boards[0].id,older=createRelease(p,{name:'v1.9.0',scopeBoardId}),newer=createRelease(p,{name:'v1.10.0',scopeBoardId}),planned=createRelease(p,{name:'v2.0.0',scopeBoardId});
   assert.equal(projectReleaseSummary(p).latest.id,planned.id);
   publishRelease(p,older.id,'# old','2026-10-20');publishRelease(p,newer.id,'# new','2026-10-20');
   assert.equal(projectReleaseSummary(p).latest.id,newer.id);moveRelease(p,newer.id,older.id);assert.equal(projectReleaseSummary(p).latest.id,newer.id);
   updateRelease(p,newer.id,{...newer,releasedOn:''});assert.equal(projectReleaseSummary(p).latest.id,newer.id);
   const summary=projectReleaseSummary(p);assert.equal(summary.total,3);assert.equal(summary.released,true);
-  const html=cardBody(project,p,t);assert.ok(html.includes('Последний выпуск'));assert.ok(html.includes('v1.10.0'));assert.ok(html.includes('Всего версий'));assert.ok(html.includes('data-action="open-versions"'));
+  const html=cardBody(project,p,t);assert.ok(html.includes('Последние выпуски'));assert.ok(html.includes('v1.10.0'));assert.ok(!html.includes('Всего версий'));assert.ok(html.includes('data-action="open-release"'));
   assert.ok(!cardBody(p.nodes.find(n=>n.type==='note'),p,t).includes('canvas-release-summary'));
+});
+
+test('canvas releases are grouped by board scope, column links and actual task membership without leaking unrelated versions',()=>{
+  const {state,p,n}=fixture(),plugin=p.boards[0];plugin.name='PRPG Plugin';
+  const extra=['PRPG RP','Website','Empty','Only plans'].map((name,index)=>({id:'board-'+index,name,icon:'',color:'#9c9db4'}));p.boards.push(...extra);
+  const [rp,web,empty,plans]=extra,rpColumn=createColumn('Работа',rp.id),webColumn=createColumn('Работа',web.id);p.columns.push(rpColumn,webColumn);
+  const released=(name,scopeBoardId='')=>{const release=createRelease(p,{name,scopeBoardId});publishRelease(p,release.id,'# notes','');return release;};
+  released('v1.1.3',plugin.id);const pluginLatest=released('v1.1.4',plugin.id);createRelease(p,{name:'v1.1.5',scopeBoardId:plugin.id});
+  const rpLatest=released('v7.0.0'),shared=released('v0.3.0');released('v99.0.0');createRelease(p,{name:'v2.0.0',scopeBoardId:plans.id});
+  Object.assign(n.items[0],{releaseId:rpLatest.id,columnId:rpColumn.id});Object.assign(n.items[1],{releaseId:shared.id,columnId:rpColumn.id});Object.assign(n.items[2],{releaseId:shared.id,columnId:webColumn.id});
+  const before=JSON.stringify(state),rows=boardReleaseSummaries(p);assert.equal(JSON.stringify(state),before);
+  assert.deepEqual(rows.map(row=>[row.name,row.latest?.name||null]),[['PRPG Plugin','v1.1.4'],['PRPG RP','v7.0.0'],['Website','v0.3.0'],['Only plans',null]]);
+  assert.ok(!rows.some(row=>row.boardId===empty.id));moveRelease(p,pluginLatest.id,null);assert.deepEqual(boardReleaseSummaries(p),rows);
+  const mapped=released('v0.4.0');webColumn.releaseId=mapped.id;assert.equal(boardReleaseSummaries(p).find(row=>row.boardId===web.id).latest.id,mapped.id);
+  plugin.name='<img src=x onerror=alert(1)>';const html=cardBody(p.nodes.find(node=>node.type==='project'),p,t);
+  assert.ok(!html.includes('<img'));assert.ok(html.includes('PRPG RP:'));assert.ok(html.includes('Нет выпусков'));assert.ok(!html.includes('v99.0.0'));
+  assert.equal(validateState(state),true);
+});
+
+test('version totals live in the versions page and count the whole project even when searching',()=>{
+  const {p}=fixture(),ui={releaseId:'',releaseLayout:'list',search:'no matching version'};
+  assert.ok(versionsView(p,ui,t).includes('Всего версий: <strong>0</strong>'));
+  createRelease(p,{name:'v1.0'});createRelease(p,{name:'v2.0'});
+  assert.ok(versionsView(p,ui,t).includes('Всего версий: <strong>2</strong>'));
+  assert.ok(!cardBody(p.nodes.find(n=>n.type==='project'),p,t).includes('Всего версий'));
 });
 test('deleting a version unlinks columns and tasks without deleting content, and note deletion removes only the stale link',()=>{
   const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];version.noteIds=['idea'];
