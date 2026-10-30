@@ -209,3 +209,24 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 @media(max-width:420px){.task-dates{gap:10px}}
 
 .task-drag-preview{position:fixed;top:0;left:0;z-index:200;pointer-events:none;opacity:.95;box-shadow:0 14px 35px #0003;transform-origin:center;transition:none}.board-scroll.is-task-dragging,.board-scroll.is-task-dragging *{cursor:grabbing!important;user-select:none}
+
+/* A task card on the canvas is a compact overview of the project's boards. */
+.canvas-board-summary{display:flex;flex-direction:column;gap:3px;padding:0 0 14px}
+.canvas-board-row{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:7px 8px;margin-left:-8px;border-radius:6px;text-align:left;color:var(--text);font-size:12px}
+.canvas-board-row:hover{background:var(--accent-faint)}
+.canvas-board-row .board-mark{width:18px;height:18px}
+.canvas-board-row .board-mark .icon{width:15px;height:15px}
+.canvas-board-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canvas-board-count{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.type-tasks .card-foot{display:none}
+.kanban-card.task-is-done{border-color:var(--green)}
+.task-card-check input:checked,.dialog-body .task-complete-label input[type=checkbox]:checked{accent-color:var(--green)}
+.task-is-done .task-card-open{color:var(--text);text-decoration:none}
+
+.dialog-body .task-todo-row input[type=checkbox]:checked{accent-color:var(--green)}
+.task-todo-row:has(.todo-done:checked) .todo-text{color:var(--green);text-decoration:none;border-color:var(--green)}
+.task-todo-row>.todo-done{grid-column:1;grid-row:1}
+.task-todo-row>.todo-text{grid-column:2;grid-row:1}
+.task-todo-row>.icon-button{grid-column:3;grid-row:1}
+.todo-completed-label{display:none;grid-column:2;grid-row:2;color:var(--green);font-size:10px;margin-top:-4px}
+.task-todo-row:has(.todo-done:checked) .todo-completed-label{display:block}

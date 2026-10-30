@@ -38,6 +38,7 @@ export function statusColumn(project,status,lang='ru',boardId=project.activeBoar
   if(!column){column=createColumn((columnNames[lang]||columnNames.ru)[status],boardId);project.columns.push(column);}
   return column;
 }
+const taskStatus=(item,column)=>item.completed===true?'done':item.completed===false?(columnStatus(column.name)==='doing'?'doing':'todo'):columnStatus(column.name)||'todo';
 export function normalizeBoards(state) {
   for(const p of state.projects){
     p.boards ??= [createBoard(defaultBoardNames[state.lang]||defaultBoardNames.ru)];
@@ -47,7 +48,7 @@ export function normalizeBoards(state) {
     for(const n of p.nodes.filter(n=>n.type==='tasks'))for(const item of n.items){
       const column=p.columns.find(c=>c.id===item.columnId)||statusColumn(p,item.status,state.lang);
       item.columnId=column.id;
-      item.status=columnStatus(column.name)||'todo';
+      item.status=taskStatus(item,column);
     }
     const nextOrder=new Map();
     for(const item of allTasks(p))if(Number.isFinite(item.order))nextOrder.set(item.columnId,Math.max(nextOrder.get(item.columnId)||0,item.order+1));
@@ -67,20 +68,17 @@ export function moveTask(project,nodeId,taskId,columnId,before=null) {
   const index=before?destination.findIndex(i=>i.id===before.taskId&&i.nodeId===before.nodeId):destination.length;
   if(index<0)return false;
   const sourceId=item.columnId;
-  if(columnStatus(column.name)==='done'&&item.status!=='done'&&sourceId)item.previousColumnId=sourceId;
-  item.columnId=column.id;item.status=columnStatus(column.name)||'todo';
+  item.columnId=column.id;item.status=taskStatus(item,column);
   destination.splice(index,0,{...item,nodeId});
   for(const [order,entry] of destination.entries())project.nodes.find(n=>n.id===entry.nodeId).items.find(i=>i.id===entry.id).order=order;
   if(sourceId&&sourceId!==columnId)for(const [order,entry] of columnTasks(project,sourceId).entries())project.nodes.find(n=>n.id===entry.nodeId).items.find(i=>i.id===entry.id).order=order;
   return true;
 }
-export function setTaskCompleted(project,nodeId,taskId,done,lang='ru'){
+export function setTaskCompleted(project,nodeId,taskId,done){
   const item=project.nodes.find(n=>n.id===nodeId&&n.type==='tasks')?.items.find(i=>i.id===taskId);
   const source=project.columns.find(c=>c.id===item?.columnId);if(!item||!source)return false;
-  if((item.status==='done')===done)return true;
-  const previous=project.columns.find(c=>c.id===item.previousColumnId&&c.boardId===source.boardId&&columnStatus(c.name)!=='done');
-  const destination=done?statusColumn(project,'done',lang,source.boardId):previous||statusColumn(project,'todo',lang,source.boardId);
-  return moveTask(project,nodeId,taskId,destination.id);
+  item.completed=done;item.status=taskStatus(item,source);
+  return true;
 }
 export function validTaskDate(value){
   if(value==='')return true;
@@ -89,6 +87,7 @@ export function validTaskDate(value){
 }
 export function validTaskDetails(item){
   return (item.order===undefined||Number.isSafeInteger(item.order)&&item.order>=0)&&
+    (item.completed===undefined||typeof item.completed==='boolean')&&
     (item.previousColumnId===undefined||string(item.previousColumnId,100))&&
     (item.description===undefined||string(item.description,20000))&&
     (item.startDate===undefined||validTaskDate(item.startDate))&&
@@ -103,7 +102,7 @@ export function renameColumn(project,columnId,name) {
   if(!column||!trimmed||trimmed.length>200)return false;
   column.name=trimmed;
   for(const n of project.nodes.filter(n=>n.type==='tasks'))for(const item of n.items){
-    if(item.columnId===columnId)item.status=columnStatus(trimmed)||'todo';
+    if(item.columnId===columnId)item.status=taskStatus(item,column);
   }
   return true;
 }
@@ -124,6 +123,15 @@ export function deleteColumn(project,columnId,targetId,replacementName) {
   return true;
 }
 export function progress(project) { const tasks=allTasks(project),done=tasks.filter(t=>t.status==='done').length; return {total:tasks.length,done,percent:tasks.length ? Math.round(done/tasks.length*100) : 0}; }
+export function boardProgress(project){
+  const columnBoards=new Map(project.columns.map(c=>[c.id,c.boardId||project.activeBoard]));
+  const counts=new Map((project.boards||[]).map(board=>[board.id,{total:0,done:0}]));
+  for(const item of allTasks(project)){
+    const count=counts.get(columnBoards.get(item.columnId));if(!count)continue;
+    count.total++;if(item.status==='done')count.done++;
+  }
+  return (project.boards||[]).map(board=>({...board,...counts.get(board.id)}));
+}
 export function seed() {
   const now=new Date().toISOString();
   return normalizeBoards({version:1,lang:'ru',theme:'light',activeProject:'studio',projects:[{

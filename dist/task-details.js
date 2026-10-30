@@ -7,7 +7,7 @@ export function taskBadges(task,t){
   return `<div class="task-badges">${task.description?badge('note',t('taskDescription')):''}${task.startDate?badge('calendarStart',`${t('startDate')}: ${task.startDate}`):''}${task.endDate?badge('calendarEnd',`${t('endDate')}: ${task.endDate}`):''}${todos.length?badge('listChecks',`${t('subtasks')}: ${done}/${todos.length}`,`<span>${done}/${todos.length}</span>`):''}</div>`;
 }
 function todoRow(todo,t){
-  return `<div class="task-todo-row" data-todo-id="${esc(todo.id)}"><input type="checkbox" class="todo-done" ${todo.done?'checked':''} aria-label="${t('completeSubtask')}"/><input class="todo-text" value="${esc(todo.text)}" maxlength="1000" aria-label="${t('subtaskTitle')}" placeholder="${t('subtaskTitle')}"/><button type="button" class="icon-button" data-remove-todo aria-label="${t('removeSubtask')}" title="${t('removeSubtask')}">${icon('close')}</button></div>`;
+  return `<div class="task-todo-row" data-todo-id="${esc(todo.id)}"><input type="checkbox" class="todo-done" ${todo.done?'checked':''} aria-label="${t('completeSubtask')}"/><input class="todo-text" value="${esc(todo.text)}" maxlength="1000" aria-label="${t('subtaskTitle')}" placeholder="${t('subtaskTitle')}"/><span class="todo-completed-label">${t('subtaskDone')}</span><button type="button" class="icon-button" data-remove-todo aria-label="${t('removeSubtask')}" title="${t('removeSubtask')}">${icon('close')}</button></div>`;
 }
 export function taskFields(task,t){
   return `<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(task.text||'')}"/></label>

@@ -35,10 +35,10 @@ test('legacy tasks acquire a stable column order without losing status, text, or
   assert.deepEqual(a.items.map(({order,...i})=>i),original);assert.deepEqual(columnTasks(p,column.id).map(i=>i.text),['Собрать требования и гипотезы','Сделать прототип главного экрана','Показать первым пользователям','Другая задача']);
   const once=JSON.stringify(state);normalizeBoards(state);assert.equal(JSON.stringify(state),once);
 });
-test('completion updates progress on the task’s own board and reopening restores its previous column',()=>{
+test('completion and reopening retain the task’s column and order independently of the active board',()=>{
   const {state,p,a,column}=fixture(),first=p.activeBoard;addBoard(p,'Другая доска');
   assert.equal(setTaskCompleted(p,a.id,'t1',true),true);assert.equal(a.items[0].status,'done');assert.equal(progress(p).done,1);
-  assert.equal(p.columns.find(c=>c.id===a.items[0].columnId).boardId,first);assert.equal(a.items[0].previousColumnId,column.id);
+  assert.equal(p.columns.find(c=>c.id===a.items[0].columnId).boardId,first);assert.equal(a.items[0].columnId,column.id);assert.equal(a.items[0].order,0);normalizeBoards(state);assert.equal(a.items[0].status,'done');assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
   setTaskCompleted(p,a.id,'t1',false);assert.equal(a.items[0].columnId,column.id);assert.equal(progress(p).done,0);
   assert.equal(validateState(state),true);assert.ok(boardColumns(p).every(c=>c.id!==a.items[0].columnId));
 });
@@ -48,7 +48,7 @@ test('description, calendar dates, checklist states and ordering survive persist
   const edited=reconcileTasks(a.items.map(i=>i.text).reverse().join('\n'),a.items);assert.deepEqual(edited.find(i=>i.id===item.id),item);
 });
 test('invalid task metadata is rejected rather than silently imported',()=>{
-  for(const metadata of [{order:-1},{order:0.5},{description:42},{startDate:'2026-02-30'},{endDate:'tomorrow'},{startDate:'2026-11-02',endDate:'2026-10-30'},{todos:[{id:'x',text:'A',done:'yes'}]},{todos:[{id:'x',text:'A',done:true},{id:'x',text:'B',done:false}]},{todos:[{id:'x',text:' ',done:false}]}]){
+  for(const metadata of [{completed:'yes'},{order:-1},{order:0.5},{description:42},{startDate:'2026-02-30'},{endDate:'tomorrow'},{startDate:'2026-11-02',endDate:'2026-10-30'},{todos:[{id:'x',text:'A',done:'yes'}]},{todos:[{id:'x',text:'A',done:true},{id:'x',text:'B',done:false}]},{todos:[{id:'x',text:' ',done:false}]}]){
     const state=seed();Object.assign(state.projects[0].nodes.find(n=>n.type==='tasks').items[0],metadata);assert.equal(validateState(state),false,JSON.stringify(metadata));
   }
   assert.equal(validTaskDate('2024-02-29'),true);assert.equal(validTaskDate('2026-02-29'),false);assert.equal(validTaskDate(''),true);

@@ -183,6 +183,7 @@ document.addEventListener('click',e=>{
   case 'new-board':editBoard();break;
   case 'edit-board':editBoard(id);break;
   case 'switch-board':switchBoard(id);break;
+  case 'open-board':if(project().boards.some(b=>b.id===id)){ui.view='tasks';ui.mobileSidebar=false;ui.tool='select';switchBoard(id);}break;
   case 'new-column':editColumn();break;
   case 'rename-column':editColumn(id);break;
   case 'column-menu':{const column=project().columns.find(c=>c.id===id);if(column)popover(`<div class="menu-caption">${esc(column.name)}</div>${menuItem('rename-column','note',t('renameColumn'),'',`data-id="${esc(id)}"`)}${menuItem('delete-column','trash',t('deleteColumn'),'',`data-id="${esc(id)}"`)}`,target);break;}
