@@ -171,7 +171,10 @@ function editRelease(id){
  openDialog({title:t(current?'editVersion':'newVersion'),body:releaseEditorFields(draft,project(),t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-release" data-id="${esc(id)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
    const values={name:form.get('name'),goal:form.get('goal'),status:form.get('status'),scopeBoardId:form.get('scopeBoardId'),targetDate:form.get('targetDate'),noteIds:form.getAll('noteIds')};
    if(!values.name.trim()){const input=dialog().querySelector('[name=name]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
+   const recordRelease=values.status==='released'&&!current?.published;
+   if(recordRelease)values.status=current?.status||'planned';
    let result;closeDialog();mutate(()=>{result=current?updateRelease(project(),id,values):createRelease(project(),values);if(!current&&result){ui.releaseId=result.id;ui.view='versions';ui.search='';}});toast(t(result?'saved':'releaseInvalid'));
+   if(result&&recordRelease)confirmPublishRelease(current?.id||result.id);
  }});
 }
 function importVersions(){
