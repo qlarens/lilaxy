@@ -75,3 +75,7 @@ Object.assign(uk,{
   boardIconGrid:'Сітка',boardIconFolder:'Папка',boardIconCheck:'Завдання',boardIconNote:'Нотатка',boardIconSpark:'Іскра',boardIconTag:'Мітка',boardIconClock:'Годинник',boardIconHome:'Дім',
   boardColorGray:'Сірий',boardColorPurple:'Фіолетовий',boardColorBlue:'Синій',boardColorGreen:'Зелений',boardColorYellow:'Жовтий',boardColorOrange:'Помаранчевий',boardColorRed:'Червоний',boardColorPink:'Рожевий'
 });
+
+Object.assign(ru,{minimiseSidebar:'Свернуть панель',expandSidebar:'Развернуть панель'});
+Object.assign(uk,{minimiseSidebar:'Згорнути панель',expandSidebar:'Розгорнути панель'});
+Object.assign(en,{minimiseSidebar:'Minimise sidebar',expandSidebar:'Expand sidebar'});

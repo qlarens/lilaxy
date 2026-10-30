@@ -18,6 +18,8 @@ const paths = {
   chart:'<path d="M4 20V10m5 10V5m6 15v-8m5 8V3"/>',
   pointer:'<path d="m5 3 15 9-7 2-3 7Z"/>',
   minus:'<path d="M5 12h14"/>', fit:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  panelCollapse:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m7-12-3 3 3 3"/>',
   panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
