@@ -230,3 +230,46 @@ dialog{width:520px;max-width:calc(100% - 28px);max-height:calc(100dvh - 48px);pa
 .task-todo-row>.icon-button{grid-column:3;grid-row:1}
 .todo-completed-label{display:none;grid-column:2;grid-row:2;color:var(--green);font-size:10px;margin-top:-4px}
 .task-todo-row:has(.todo-done:checked) .todo-completed-label{display:block}
+
+/* Description formatting follows the existing surface and focus tokens. */
+dialog:has(.md-field){width:680px}
+.md-description{display:flex;flex-direction:column;gap:9px;min-width:0}
+.md-description>label{font-size:11px;color:var(--muted)}
+.md-field{border:1px solid var(--border);border-radius:8px;background:var(--bg);overflow:hidden;min-width:0}
+.md-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.md-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:6px 8px;border-bottom:1px solid var(--border);background:var(--surface)}
+.md-toolbar .md-tool{width:28px;height:28px;padding:5px;border-radius:4px}
+.md-tool .icon{width:16px;height:16px}
+.md-tool b,.md-tool i,.md-tool s{font-family:Georgia,serif;font-size:16px}
+.md-tool[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong)}
+.dialog-body .md-block{width:110px;padding:5px 4px;border:0;background:transparent;font-size:11px;height:28px;cursor:pointer}
+.md-divider{width:1px;height:18px;background:var(--border);margin:0 4px}
+.md-toolbar-spacer{flex:1}
+.md-source-icon{font-size:12px;font-weight:650}
+.md-visual .tiptap{min-height:180px;max-height:360px;overflow:auto;padding:13px 16px;font-size:12px;line-height:1.8;color:var(--text);outline:none;position:relative;overflow-wrap:anywhere}
+.md-visual .tiptap:has(>p:only-child>br:only-child)::before{content:attr(data-placeholder);color:var(--faint);pointer-events:none;position:absolute}
+.md-visual .tiptap>*:first-child{margin-top:0}
+.md-visual .tiptap>*:last-child{margin-bottom:0}
+.md-visual p{margin:0 0 9px}
+.md-visual h1,.md-visual h2,.md-visual h3{color:var(--text);font-weight:650;letter-spacing:-.3px;line-height:1.4;margin:16px 0 8px}
+.md-visual h1{font-size:23px}.md-visual h2{font-size:19px}.md-visual h3{font-size:15px}
+.md-visual ul,.md-visual ol{padding-left:23px;margin:8px 0}
+.md-visual li{padding-left:2px}.md-visual li>p{margin-bottom:3px}
+.md-visual code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;padding:2px 4px;border-radius:4px;background:var(--border)}
+.md-visual pre{background:var(--surface);border:1px solid var(--border);padding:12px;border-radius:6px;overflow-x:auto;line-height:1.65}
+.md-visual pre code{padding:0;background:none;white-space:pre}
+.md-visual blockquote{margin:10px 0;border-left:3px solid var(--accent);padding-left:12px;color:var(--muted)}
+.md-visual a{color:var(--accent-strong);text-decoration:underline;text-underline-offset:3px;cursor:text}
+.md-visual img{max-width:100%;height:auto;border-radius:5px;display:block;margin:10px 0}
+.md-visual hr{border:0;border-top:1px solid var(--border);margin:16px 0}
+.md-visual .ProseMirror-selectednode{outline:2px solid var(--accent)}
+.dialog-body textarea.md-source{min-height:180px;max-height:360px;display:block;width:100%;border:0;border-radius:0;padding:13px 16px;background:transparent;resize:vertical;font:12px/1.8 ui-monospace,Consolas,monospace}
+.dialog-body textarea.md-source[hidden],.md-visual[hidden],.md-link-panel[hidden]{display:none}
+.dialog-body textarea.md-source:focus-visible{outline:none}
+.md-status{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding:6px 12px;font-size:9px;color:var(--faint)}
+.md-error{margin:0;font-size:11px;color:var(--danger)}
+.md-link-panel{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--border)}
+.dialog-body .md-link-panel input{flex:1;min-width:130px;width:0;padding:7px 9px;font-size:11px}
+.md-link-panel>div{display:flex;align-items:center;gap:12px}
+.md-link-panel .text-button{font-size:11px}
+@media(max-width:420px){.md-toolbar{padding:5px}.md-toolbar .md-tool{width:27px;height:27px}.dialog-body .md-block{width:100px}.md-divider{margin:0 2px}.md-visual .tiptap{padding:12px;min-height:160px}.md-visual h1{font-size:21px}.md-status{font-size:8px}}

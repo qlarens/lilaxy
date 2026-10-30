@@ -1,3 +1,4 @@
+import { markdownField,bindMarkdownField } from './markdown-field.js';
 import { esc,uid,validTaskDetails } from './model.js';
 import { icon } from './icons.js';
 
@@ -12,11 +13,12 @@ function todoRow(todo,t){
 export function taskFields(task,t){
   return `<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(task.text||'')}"/></label>
     <label class="task-complete-label"><input type="checkbox" name="completed" ${task.status==='done'?'checked':''}/><span>${t('taskCompleted')}</span></label>
-    <label>${t('taskDescription')}<textarea name="description" rows="3" maxlength="20000" placeholder="${t('taskDescriptionHint')}">${esc(task.description||'')}</textarea></label>
+    ${markdownField(task.description,t)}
     <div class="task-dates"><label>${t('startDate')}<input type="date" name="startDate" value="${esc(task.startDate||'')}"/></label><label>${t('endDate')}<input type="date" name="endDate" value="${esc(task.endDate||'')}"/></label></div>
     <fieldset class="task-todos"><legend>${t('subtasks')} <span class="task-todo-count"></span></legend><div class="task-todo-list">${(task.todos||[]).map(todo=>todoRow(todo,t)).join('')}</div><button type="button" class="text-button" data-add-todo>${icon('plus')}${t('addSubtask')}</button></fieldset>`;
 }
 export function bindTaskFields(root,t){
+  bindMarkdownField(root,t);
   const list=root.querySelector('.task-todo-list'),start=root.querySelector('[name=startDate]'),end=root.querySelector('[name=endDate]');
   const update=()=>{
     const rows=[...list.children];

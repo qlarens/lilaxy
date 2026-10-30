@@ -3,5 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node server.mjs", "start": "node server.mjs", "test": "node --test tests/*.test.mjs" }
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build:editor": "node scripts/build-editor.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.32.2",
+    "@tiptap/starter-kit": "3.32.2",
+    "@tiptap/markdown": "3.32.2",
+    "@tiptap/extension-image": "3.32.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "packageManager": "pnpm@11.25.0"
 }
