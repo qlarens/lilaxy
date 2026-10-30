@@ -133,19 +133,19 @@ function quickTask(columnId,id,nodeId){
  const n=nodeId?node(nodeId):null,current=n?.items.find(i=>i.id===id);
  const column=project().columns.find(c=>c.id===(current?.columnId||columnId));if(!column)return;
  const draft={text:'',status:columnStatus(column.name)||'todo',columnId:column.id,...current,nodeId};
- openDialog({title:t(current?'edit':'quickTask'),subtitle:column.name,body:taskFields(draft,boardColumns(project(),column.boardId),t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
+ openDialog({title:t(current?'edit':'quickTask'),subtitle:column.name,body:taskFields(draft,t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-task" data-id="${esc(id)}" data-node="${esc(nodeId)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
    const values=readTaskFields(dialog(),form);
    if(!values||!values.text){const input=dialog().querySelector('[name=text]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
-   const before=form.get('before')?JSON.parse(form.get('before')):null,completed=form.has('completed'),targetColumn=form.get('columnId');
+   const completed=form.has('completed');
    closeDialog();mutate(()=>{
      let owner=n,item=current;
      if(!item){owner=project().nodes.find(n=>n.type==='tasks');if(!owner){owner=createNode('tasks',t('tasks'),750,100);project().nodes.push(owner);}item={id:uid(),status:'todo'};owner.items.push(item);}
      Object.assign(item,values);
-     moveTask(project(),owner.id,item.id,targetColumn,before);
+     if(!current)moveTask(project(),owner.id,item.id,column.id);
      setTaskCompleted(project(),owner.id,item.id,completed,state.lang);
    });toast(t('saved'));
  }});
- bindTaskFields(dialog(),t,project(),draft);
+ bindTaskFields(dialog(),t);
 }
 function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;if(['theme-menu','language-menu'].includes(anchor?.dataset.action)){menu.dataset.sidebarPreference=anchor.dataset.action;menu.setAttribute('role','group');menu.setAttribute('aria-label',t(anchor.dataset.action==='theme-menu'?'theme':'language'));menu.querySelector('button')?.focus();}}
 const menuItem=(action,ic,label,sub='',extra='')=>`<button data-action="${action}" ${extra}>${icon(ic)}<span><strong>${esc(label)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;

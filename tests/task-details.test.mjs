@@ -55,7 +55,7 @@ test('invalid task metadata is rejected rather than silently imported',()=>{
 });
 test('task controls and detail badges are accessible, compact, and escape all user content',()=>{
   const {p,a}=fixture(),item=a.items[0];Object.assign(item,{description:'<img src=x>',startDate:'2026-10-30',endDate:'2026-11-02',todos:[{id:'x',text:'<script>alert(1)</script>',done:true}]});item.text='<img src=x onerror=alert(1)>';
-  const html=boardView(p,{search:''},t),fields=taskFields(item,p.columns,t),badges=taskBadges(item,t);
+  const html=boardView(p,{search:''},t),fields=taskFields(item,t),badges=taskBadges(item,t);
   for(const markup of [html,fields,badges]){assert.ok(!markup.includes('<img'));assert.ok(!markup.includes('<script>'));}
   assert.ok(html.includes('task-card-open'));assert.ok(html.includes('type="checkbox"'));assert.ok(html.includes('Отметить выполненной'));assert.ok(!html.includes('data-task-column'));
   assert.equal((badges.match(/class="task-badge"/g)||[]).length,4);assert.ok(badges.includes('1/1'));assert.ok(fields.includes('type="date"'));

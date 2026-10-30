@@ -1,4 +1,4 @@
-import { esc,uid,columnStatus,columnTasks,validTaskDetails } from './model.js';
+import { esc,uid,validTaskDetails } from './model.js';
 import { icon } from './icons.js';
 
 export function taskBadges(task,t){
@@ -9,15 +9,14 @@ export function taskBadges(task,t){
 function todoRow(todo,t){
   return `<div class="task-todo-row" data-todo-id="${esc(todo.id)}"><input type="checkbox" class="todo-done" ${todo.done?'checked':''} aria-label="${t('completeSubtask')}"/><input class="todo-text" value="${esc(todo.text)}" maxlength="1000" aria-label="${t('subtaskTitle')}" placeholder="${t('subtaskTitle')}"/><button type="button" class="icon-button" data-remove-todo aria-label="${t('removeSubtask')}" title="${t('removeSubtask')}">${icon('close')}</button></div>`;
 }
-export function taskFields(task,columns,t){
+export function taskFields(task,t){
   return `<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(task.text||'')}"/></label>
-    <div class="task-status-fields"><label class="task-complete-label"><input type="checkbox" name="completed" ${task.status==='done'?'checked':''}/><span>${t('taskCompleted')}</span></label><label>${t('column')}<select name="columnId">${columns.map(c=>`<option value="${esc(c.id)}" data-status="${columnStatus(c.name)||'todo'}" ${task.columnId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label></div>
-    <label>${t('taskPosition')}<select name="before"></select></label>
+    <label class="task-complete-label"><input type="checkbox" name="completed" ${task.status==='done'?'checked':''}/><span>${t('taskCompleted')}</span></label>
     <label>${t('taskDescription')}<textarea name="description" rows="3" maxlength="20000" placeholder="${t('taskDescriptionHint')}">${esc(task.description||'')}</textarea></label>
     <div class="task-dates"><label>${t('startDate')}<input type="date" name="startDate" value="${esc(task.startDate||'')}"/></label><label>${t('endDate')}<input type="date" name="endDate" value="${esc(task.endDate||'')}"/></label></div>
     <fieldset class="task-todos"><legend>${t('subtasks')} <span class="task-todo-count"></span></legend><div class="task-todo-list">${(task.todos||[]).map(todo=>todoRow(todo,t)).join('')}</div><button type="button" class="text-button" data-add-todo>${icon('plus')}${t('addSubtask')}</button></fieldset>`;
 }
-export function bindTaskFields(root,t,project,task){
+export function bindTaskFields(root,t){
   const list=root.querySelector('.task-todo-list'),start=root.querySelector('[name=startDate]'),end=root.querySelector('[name=endDate]');
   const update=()=>{
     const rows=[...list.children];
@@ -32,12 +31,6 @@ export function bindTaskFields(root,t,project,task){
     list.lastElementChild.querySelector('.todo-text').focus();update();
   });
   list.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-todo]');if(remove){const next=remove.closest('.task-todo-row').nextElementSibling;remove.closest('.task-todo-row').remove();(next?.querySelector('.todo-text')||root.querySelector('[data-add-todo]')).focus();update();}});
-  const positions=initial=>{
-    const items=columnTasks(project,root.querySelector('[name=columnId]').value),index=items.findIndex(i=>i.id===task.id&&i.nodeId===task.nodeId);
-    root.querySelector('[name=before]').innerHTML=`<option value="">${t('taskPositionLast')}</option>`+items.filter(i=>!(i.id===task.id&&i.nodeId===task.nodeId)).map(i=>`<option value="${esc(JSON.stringify({taskId:i.id,nodeId:i.nodeId}))}" ${initial&&index>=0&&items[index+1]===i?'selected':''}>${t('insertBeforeTask')}: ${esc(i.text)}</option>`).join('');
-  };
-  root.querySelector('[name=columnId]').addEventListener('change',e=>{root.querySelector('[name=completed]').checked=e.target.selectedOptions[0].dataset.status==='done';positions(false);});
-  positions(true);
   root.addEventListener('input',update);root.addEventListener('change',update);update();
 }
 export function readTaskFields(root,form){
