@@ -341,3 +341,37 @@ dialog:has(.md-field){width:680px}
 @media(max-width:1100px){.release-detail-layout{grid-template-columns:1fr}.release-page-actions{align-items:flex-start;flex-direction:column}.release-page-actions>div{flex-wrap:wrap}.release-detail-nav>div{flex-wrap:wrap}}
 @media(max-width:760px){.board-actions{flex-wrap:wrap}.board-actions-controls{max-width:100%;gap:6px}.board-release-filter{max-width:150px}.board-current{max-width:none;flex-basis:100%}.release-detail-nav{align-items:flex-start}.release-detail-nav .secondary-button,.release-detail-nav .primary-button{font-size:10px;padding:8px}.release-grid{grid-template-columns:1fr}.release-card,.release-panel{padding:16px}.release-detail-heading h2{font-size:24px}.release-detail-stats{gap:10px}.release-page-actions button{font-size:10px}.release-panel-title{align-items:flex-start;flex-wrap:wrap}}
 @media(max-width:420px){.task-release-fields{grid-template-columns:1fr}.release-detail-nav{flex-direction:column}.board-actions-controls .secondary-button{font-size:9px;padding:7px}.board-release-filter{min-width:80px;max-width:140px}}
+
+/* One saved order for both version layouts. */
+.release-page-actions>div{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.release-layout-switch{border:1px solid var(--border);padding:3px;border-radius:7px;gap:2px;flex-shrink:0}
+.release-layout-switch button{display:flex;align-items:center;gap:6px;min-height:29px;padding:5px 8px;font-size:10px;border-radius:4px}
+.release-layout-switch .icon{width:14px;height:14px}
+.release-card{position:relative;transition:border-color .18s,box-shadow .18s,opacity .15s}
+.release-card-top{gap:8px}
+.release-card-top .release-scope{flex:1}
+.release-card-top .release-drag-handle{width:21px;height:23px;padding:3px;margin-left:-4px;color:var(--faint);cursor:grab}
+.release-drag-handle .icon{width:15px;height:15px}
+.release-drag-handle:active{cursor:grabbing}
+.release-card.being-dragged{opacity:.35;border-style:dashed}
+.release-grid.is-reordering{user-select:none}
+.release-card.release-drop-before::before,.release-card.release-drop-after::after{content:'';position:absolute;top:0;bottom:0;width:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 3px var(--accent-faint);pointer-events:none}
+.release-card.release-drop-before::before{left:-11px}
+.release-card.release-drop-after::after{right:-11px}
+.release-grid.is-list{display:flex;flex-direction:column;gap:10px}
+.release-grid.is-list .release-card{display:grid;grid-template-columns:minmax(0,1fr) 150px 172px;grid-template-areas:'top progress footer' 'name progress footer';gap:6px 25px;padding:15px 20px;align-items:center}
+.release-grid.is-list .release-card-top{grid-area:top;justify-content:flex-start}
+.release-grid.is-list .release-card-top .release-scope{flex:0 1 auto}
+.release-grid.is-list .release-open{grid-area:name;margin:0;padding-left:25px}
+.release-grid.is-list .release-open h2{font-size:16px;margin:0;letter-spacing:-.2px}
+.release-grid.is-list .release-open p{min-height:0;margin-top:4px;-webkit-line-clamp:1}
+.release-grid.is-list .release-open .is-empty-goal{display:none}
+.release-grid.is-list .release-progress{grid-area:progress}
+.release-grid.is-list .release-progress-label{margin:0 0 8px;gap:8px}
+.release-grid.is-list .release-progress-label>span{font-size:9px}
+.release-grid.is-list .release-card-bottom{grid-area:footer;margin:0;gap:8px}
+.release-grid.is-list .release-card.release-drop-before::before,.release-grid.is-list .release-card.release-drop-after::after{left:0;right:0;bottom:auto;width:auto;height:3px}
+.release-grid.is-list .release-card.release-drop-before::before{top:-7px}
+.release-grid.is-list .release-card.release-drop-after::after{top:auto;bottom:-7px}
+@media(max-width:1100px){.release-page-actions>div{justify-content:flex-start}.release-grid.is-list .release-card{grid-template-columns:minmax(0,1fr) 130px;grid-template-areas:'top footer' 'name progress';column-gap:18px}.release-grid.is-list .release-card-bottom{justify-content:flex-end}}
+@media(max-width:540px){.release-grid.is-list .release-card{grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'name' 'progress' 'footer';gap:10px;padding:14px}.release-grid.is-list .release-open{padding-left:0}.release-grid.is-list .release-card-bottom{justify-content:space-between}.release-page-actions>div{gap:7px}.release-layout-switch{width:100%}.release-layout-switch button{flex:1;justify-content:center}}

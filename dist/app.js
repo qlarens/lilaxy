@@ -1,5 +1,6 @@
 import { versionsView,releaseEditorFields,releaseImportFields } from './release-views.js';
-import { createRelease,updateRelease,removeRelease,previewColumnReleases,importColumnReleases,buildChangelog,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
+import { loadReleaseLayout,saveReleaseLayout,mountReleaseDrag } from './release-interactions.js';
+import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
 import { taskFields,bindTaskFields,readTaskFields } from './task-details.js';
 import { mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
 import { loadSidebarPreference,saveSidebarPreference } from './sidebar.js';
@@ -11,8 +12,8 @@ import { mountCanvas } from './canvas.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const loaded=loadState(localStorage);
-let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport;
-const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,releaseId:'',releaseFilter:'',releaseDrafts:{},sidebarMinimised:loadSidebarPreference(localStorage),storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
+let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup;
+const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
 const t=key=>translate(state.lang,key);
 const project=()=>state.projects.find(p=>p.id===state.activeProject);
 const node=id=>project().nodes.find(n=>n.id===id);
@@ -42,6 +43,7 @@ function syncSidebar(){
 }
 matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
 function renderView(){
+  releaseDragCleanup?.();releaseDragCleanup=null;
   canvasApi.destroy?.();const p=project(),view=document.querySelector('#view');
   view.innerHTML=ui.view==='canvas'?canvasView(p,ui,t):ui.view==='notes'?notesView(p,ui,t):ui.view==='tasks'?boardView(p,ui,t):ui.view==='versions'?versionsView(p,ui,t):overviewView(state,p,ui,t);
   if(ui.view==='canvas'){
@@ -49,6 +51,7 @@ function renderView(){
     filterCanvas();
   }else canvasApi={};
   if(ui.view==='tasks')bindBoard();
+  if(ui.view==='versions')releaseDragCleanup=mountReleaseDrag(view.querySelector('.release-grid'),{onMove:reorderVersion});
 }
 function selectNode(id){ui.selected=id;document.querySelectorAll('.canvas-card').forEach(el=>el.classList.toggle('selected',el.dataset.id===id));canvasApi.drawEdges?.();}
 function connectNode(id){if(!ui.connectFrom){ui.connectFrom=id;selectNode(id);return;}if(ui.connectFrom===id){ui.connectFrom=null;return;}const from=ui.connectFrom;ui.connectFrom=null;
@@ -166,6 +169,15 @@ function openRelease(id){
  if(!project().releases.some(r=>r.id===id))return;
  ui.view='versions';ui.releaseId=id;ui.search='';ui.mobileSidebar=false;render();
 }
+function reorderVersion(id,beforeId){
+ const p=project(),index=p.releases.findIndex(r=>r.id===id);
+ if(index<0||id===beforeId||(p.releases[index+1]?.id??null)===beforeId)return;
+ const scroll=document.querySelector('.release-screen')?.scrollTop||0;
+ mutate(()=>moveRelease(p,id,beforeId));
+ const screen=document.querySelector('.release-screen');if(screen)screen.scrollTop=scroll;
+ [...document.querySelectorAll('[data-release-id]')].find(card=>card.dataset.releaseId===id)?.querySelector('[data-release-drag]')?.focus({preventScroll:true});
+ toast(t('saved'),true);
+}
 function editRelease(id){
  const current=project().releases.find(r=>r.id===id),draft=current||{name:'',scopeBoardId:'',noteIds:[],status:'planned'};
  openDialog({title:t(current?'editVersion':'newVersion'),body:releaseEditorFields(draft,project(),t),footer:`${current?`<button type="button" class="danger-text" data-action="delete-release" data-id="${esc(id)}">${icon('trash')}${t('delete')}</button>`:'<span></span>'}<div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`,t,onSubmit:form=>{
@@ -239,6 +251,7 @@ document.addEventListener('click',e=>{
   case 'edit-release':editRelease(id);break;
   case 'open-release':openRelease(id);break;
   case 'versions-list':ui.releaseId='';render();break;
+  case 'release-layout':{const value=target.dataset.value;if(!['grid','list'].includes(value))break;const scroll=document.querySelector('.release-screen')?.scrollTop||0;ui.releaseLayout=value;saveReleaseLayout(localStorage,value);renderView();const screen=document.querySelector('.release-screen');if(screen)screen.scrollTop=scroll;document.querySelector(`.release-layout-switch [data-value="${value}"]`)?.focus({preventScroll:true});break;}
   case 'import-releases':importVersions();break;
   case 'view-release-board':openVersionBoard(id);break;
   case 'generate-release-report':ui.releaseDrafts[id]=buildChangelog(project(),id,t);renderView();break;

@@ -6,6 +6,13 @@ const text=(value,max)=>typeof value==='string'&&value.length<=max;
 const date=value=>value===''||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 export const releaseTasks=(p,releaseId)=>tasks(p).filter(item=>item.releaseId===releaseId);
 export const releaseScope=(p,release)=>p.boards?.find(b=>b.id===release.scopeBoardId)?.name||'';
+export function moveRelease(p,releaseId,beforeId=null){
+  const from=p.releases.findIndex(r=>r.id===releaseId);
+  if(from<0||releaseId===beforeId||beforeId!==null&&!p.releases.some(r=>r.id===beforeId))return false;
+  if((p.releases[from+1]?.id??null)===beforeId)return false;
+  const [release]=p.releases.splice(from,1),to=beforeId===null?p.releases.length:p.releases.findIndex(r=>r.id===beforeId);
+  p.releases.splice(to,0,release);return true;
+}
 export function defaultTaskRelease(p,columnId,filter=''){
   if(filter==='unassigned')return '';
   if(p.releases.some(r=>r.id===filter))return filter;
