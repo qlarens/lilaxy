@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {seed,createColumn,createNode,normalizeBoards,loadState,validateState} from '../dist/model.js';
+import {columnReleaseHint,previewColumnReleases,importColumnReleases,createRelease,updateRelease,removeRelease,releaseTasks,releaseProgress,buildChangelog,saveReleaseDraft,publishRelease,defaultTaskRelease} from '../dist/releases.js';
+import {versionsView,releaseEditorFields,releaseImportFields} from '../dist/release-views.js';
+import {boardView} from '../dist/views.js';
+import {translate} from '../dist/i18n.js';
+const t=key=>translate('ru',key);
+function fixture(){
+  const state=seed(),p=state.projects[0],board=p.boards[0],n=p.nodes.find(n=>n.type==='tasks');
+  const release=createColumn('RELEASE: ver. 1.1.5',board.id),revisions=createColumn('REVISIONS: ver. 1.1.5',board.id),patch=createColumn('BUG_FIX Patch: ver. 1.1.6',board.id);p.columns.push(release,revisions,patch);
+  n.items[0].columnId=release.id;n.items[0].completed=true;
+  n.items[1].columnId=revisions.id;n.items[1].completed=false;
+  n.items[2].columnId=patch.id;n.items[2].completed=true;
+  Object.assign(n.items[0],{description:'## Контекст\n\n- `value`',startDate:'2026-10-30',endDate:'2026-11-02',todos:[{id:'todo',text:'Проверка',done:true}]});
+  normalizeBoards(state);return {state,p,board,n,release,revisions,patch};
+}
+test('legacy release column names are recognized conservatively, including revisions and patches',()=>{
+  assert.deepEqual(columnReleaseHint('RELEASE: ver. 1.1.5'),{name:'v1.1.5',type:'feature'});
+  assert.deepEqual(columnReleaseHint(' revisions: VERSION 1.1.5 '),{name:'v1.1.5',type:'improvement'});
+  assert.deepEqual(columnReleaseHint('BUG_FIX Patch: ver. 0.1.1'),{name:'v0.1.1',type:'fix'});
+  assert.equal(columnReleaseHint('Идеи к 1.1.5'),null);assert.equal(columnReleaseHint('RELEASE: ver. ...'),null);
+  assert.equal(columnReleaseHint('релиз v1.2.0-beta.1').name,'v1.2.0-beta.1');
+});
+test('preview is read-only and release/revisions group within their own board',()=>{
+  const {state,p,board}=fixture(),other={id:'other-board',name:'Website',icon:'',color:'#9c9db4'};p.boards.push(other);p.columns.push(createColumn('RELEASE: ver. 1.1.5',other.id));
+  const before=JSON.stringify(state),groups=previewColumnReleases(p);assert.equal(JSON.stringify(state),before);
+  assert.equal(groups.length,3);assert.equal(groups.find(g=>g.boardId===board.id&&g.name==='v1.1.5').columns.length,2);
+  assert.equal(groups.find(g=>g.boardId===other.id).taskCount,0);
+});
+test('column migration preserves task identities, positions and all rich metadata without copying tasks',()=>{
+  const {state,p,n}=fixture(),before=structuredClone(state),groups=previewColumnReleases(p);
+  const result=importColumnReleases(p,groups.map(g=>g.key));assert.deepEqual(result,{created:2,linked:3,skipped:0});
+  assert.equal(p.releases.length,2);assert.equal(p.nodes.length,before.projects[0].nodes.length);
+  for(const [index,item] of n.items.entries()){
+    const {releaseId,changeType,...oldFields}=item;assert.deepEqual(oldFields,before.projects[0].nodes.find(x=>x.id===n.id).items[index]);assert.ok(releaseId);assert.ok(changeType);
+  }
+  assert.deepEqual(p.columns.map(({releaseId,...c})=>c),before.projects[0].columns);
+  assert.deepEqual(p.boards,before.projects[0].boards);assert.deepEqual(state.projects[1],before.projects[1]);
+  assert.equal(n.items[0].releaseId,n.items[1].releaseId);assert.notEqual(n.items[0].releaseId,n.items[2].releaseId);
+  assert.equal(p.releases[0].status,'planned');assert.equal(validateState(state),true);
+  assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+});
+test('repeating migration is idempotent and respects renamed versions and existing task assignments',()=>{
+  const {p,n}=fixture(),manual=createRelease(p,{name:'Other version'});n.items[1].releaseId=manual.id;
+  const result=importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));assert.equal(result.linked,2);assert.equal(result.skipped,1);assert.equal(n.items[1].releaseId,manual.id);
+  const imported=p.releases.find(r=>r.name==='v1.1.5');updateRelease(p,imported.id,{...imported,name:'v1.1.5 — Исправления'});
+  const before=JSON.stringify(p);assert.deepEqual(importColumnReleases(p,previewColumnReleases(p).map(g=>g.key)),{created:0,linked:0,skipped:0});assert.equal(JSON.stringify(p),before);
+});
+test('new tasks inherit mapped column versions while explicit filters and no-version overrides win',()=>{
+  const {p,release}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));
+  const mapped=p.columns.find(c=>c.id===release.id).releaseId,another=p.releases.find(r=>r.id!==mapped).id;
+  assert.equal(defaultTaskRelease(p,release.id),mapped);assert.equal(defaultTaskRelease(p,release.id,another),another);assert.equal(defaultTaskRelease(p,release.id,'unassigned'),'');
+});
+test('changelog includes completed tasks only and uses public wording and change groups',()=>{
+  const {p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));
+  const version=p.releases.find(r=>r.name==='v1.1.5');n.items[0].releaseNote='Понятное описание для игроков';
+  const md=buildChangelog(p,version.id,t);assert.ok(md.includes('## Добавлено'));assert.ok(md.includes('Понятное описание для игроков'));assert.ok(!md.includes(n.items[1].text));
+  assert.deepEqual(releaseProgress(p,version.id),{done:1,total:2,percent:50});assert.equal(releaseTasks(p,version.id).length,2);
+});
+test('recorded release notes are immutable when tasks change, reopen or are removed',()=>{
+  const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];
+  assert.equal(saveReleaseDraft(p,version.id,'# Final report'),true);assert.equal(publishRelease(p,version.id,'# Final report','2026-10-30'),true);
+  const snapshot=JSON.stringify(version.published);n.items[0].text='Changed';n.items[0].completed=false;n.items.splice(1,1);normalizeBoards(state);
+  assert.equal(JSON.stringify(version.published),snapshot);assert.equal(buildChangelog(p,version.id,t),'# Final report');assert.equal(saveReleaseDraft(p,version.id,'Overwrite'),false);assert.equal(publishRelease(p,version.id,'Again','2026-10-31'),false);
+  assert.equal(validateState(state),true);assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+});
+test('deleting a version unlinks columns and tasks without deleting content, and note deletion removes only the stale link',()=>{
+  const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];version.noteIds=['idea'];
+  p.nodes=p.nodes.filter(n=>n.id!=='idea');p.edges=p.edges.filter(e=>e.from!=='idea'&&e.to!=='idea');normalizeBoards(state);assert.deepEqual(version.noteIds,[]);
+  const counts={columns:p.columns.length,tasks:n.items.length};removeRelease(p,version.id);assert.deepEqual({columns:p.columns.length,tasks:n.items.length},counts);assert.ok(n.items.every(i=>i.releaseId!==version.id));assert.ok(p.columns.every(c=>c.releaseId!==version.id));assert.equal(validateState(state),true);
+});
+test('import validation rejects malformed releases, dates, snapshots and dangling references',()=>{
+  for(const change of [p=>p.releases.push({...p.releases[0]}),p=>p.releases[0].targetDate='2026-02-30',p=>p.releases[0].status='unknown',p=>p.releases[0].status='released',p=>p.releases[0].noteIds=['missing'],p=>p.columns[0].releaseId='missing',p=>p.nodes.find(n=>n.type==='tasks').items[0].releaseId='missing',p=>p.nodes.find(n=>n.type==='tasks').items[0].changeType='unknown']){
+    const {state,p}=fixture();createRelease(p,{name:'v2'});change(p);assert.equal(validateState(state),false);
+  }
+  const {p}=fixture(),before=JSON.stringify(p);assert.equal(createRelease(p,{name:' '}),null);assert.equal(createRelease(p,{name:'x',targetDate:'2026-02-30'}),null);assert.equal(JSON.stringify(p),before);
+});
+test('version filters show assigned, unassigned or all tasks while release views escape user text',()=>{
+  const {p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];version.name='<img src=x onerror=alert(1)>';version.goal='<script>alert(1)</script>';
+  const filtered=boardView(p,{search:'',releaseFilter:version.id},t);assert.ok(filtered.includes(n.items[0].text));assert.ok(filtered.includes(n.items[1].text));assert.ok(!filtered.includes(n.items[2].text));
+  const unassigned=boardView(p,{search:'',releaseFilter:'unassigned'},t);assert.ok(!unassigned.includes('class="task-card-open"'));
+  for(const markup of [filtered,versionsView(p,{search:'',releaseId:version.id,releaseDrafts:{}},t),releaseEditorFields(version,p,t),releaseImportFields(p,t)]){assert.ok(!markup.includes('<img'));assert.ok(!markup.includes('<script>'));}
+});

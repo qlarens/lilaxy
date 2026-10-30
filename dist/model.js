@@ -1,3 +1,4 @@
+import { normalizeReleases,validateProjectReleases } from './releases.js';
 export const uid = () => globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const nodeTypes = ['project','note','tasks','links','tags','chart'];
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,6 +42,7 @@ export function statusColumn(project,status,lang='ru',boardId=project.activeBoar
 const taskStatus=(item,column)=>item.completed===true?'done':item.completed===false?(columnStatus(column.name)==='doing'?'doing':'todo'):columnStatus(column.name)||'todo';
 export function normalizeBoards(state) {
   for(const p of state.projects){
+    normalizeReleases(p);
     p.boards ??= [createBoard(defaultBoardNames[state.lang]||defaultBoardNames.ru)];
     if(!p.boards.some(b=>b.id===p.activeBoard))p.activeBoard=p.boards[0].id;
     p.columns ??= Object.values(columnNames[state.lang]||columnNames.ru).map(name=>createColumn(name,p.activeBoard));
@@ -178,6 +180,7 @@ export function validateState(s) {
     }
     const edges=new Set();
     if(!p.edges.every(e=>e && string(e.id,100) && !edges.has(e.id) && (edges.add(e.id),true) && ids.has(e.from) && ids.has(e.to) && e.from!==e.to)) return false;
+    if(!validateProjectReleases(p))return false;
   }
   return projectIds.has(s.activeProject);
 }
