@@ -1,0 +1,198 @@
+import { uid, esc } from './model.js';
+import { openDialog } from './dialogs.js';
+import { emptyPersonal, today, shiftDate, shiftMonth, validDate, validShift, calendarEvents } from './personal-model.js';
+import { dayView, calendarView } from './personal-views.js';
+import { workView, editJob, editShift } from './personal-work.js';
+import { editEntry, editEvent, chooseCity, deleteLifeButton } from './personal-editors.js';
+import { mountWeather } from './personal-weather.js';
+
+export function personalWorkspace({ state, t, mutate, confirm, redraw, notify }) {
+  const initialDate = today();
+  const ui = { plansDate: initialDate, calendarDate: initialDate, calendarMode: 'month', month: initialDate.slice(0, 7), jobId: '' };
+  const data = () => state().personal ?? emptyPersonal();
+  const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
+  const weather = mountWeather(t);
+
+  function render(container, view) {
+    const personal = data();
+    const lang = state().lang;
+    if (view === 'personalWork') {
+      container.innerHTML = workView(personal.jobs, activeJob(), ui.month, lang, t);
+    } else if (view === 'personalCalendar') {
+      container.innerHTML = calendarView(calendarEvents(personal), ui.calendarDate, ui.calendarMode, lang, t);
+    } else {
+      const dashboard = view === 'personalToday';
+      container.innerHTML = dayView(personal, dashboard ? today() : ui.plansDate, lang, t, dashboard);
+      if (dashboard) weather(container.querySelector('[data-weather]'), personal.city);
+    }
+  }
+
+  function redrawAt(target) {
+    const { life, lifeCheck, lifeValue, id, date, job } = target.dataset;
+    redraw();
+    const next = [...document.querySelectorAll('#view [data-life], #view [data-life-check], #view [data-life-value]')]
+      .find(el => life === el.dataset.life && lifeCheck === el.dataset.lifeCheck && lifeValue === el.dataset.lifeValue &&
+        id === el.dataset.id && job === el.dataset.job && (life !== 'calendar-select' || date === el.dataset.date));
+    (next ?? document.querySelector('#view h1'))?.focus({ preventScroll: true });
+  }
+
+  function editor(save, remove) {
+    return (title, body, read, deleteLabel) => {
+      openDialog({
+        title: t(title), body, t,
+        footer: deleteLabel ? `<span class="life-dialog-delete">${deleteLifeButton(deleteLabel, t)}</span>
+          <button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button>
+          <button type="submit" class="primary-button">${t('save')}</button>` : '',
+        onSubmit: (fields, dialog) => {
+          const entry = read(fields, dialog.querySelector('form'));
+          if (!entry) return;
+          dialog.close();
+          save(entry);
+        }
+      });
+      const form = document.querySelector('#editor form');
+      form.querySelector('[data-life="remove"]')?.addEventListener('click', () => {
+        confirm(t(deleteLabel), t(deleteLabel === 'deleteJob' ? 'deleteJobHint' : 'deletePersonalItem'), remove);
+      });
+      return form;
+    };
+  }
+
+  function entryEditor(target, collection, item, defaults = {}) {
+    return editor(
+      fields => {
+        mutate(personal => {
+          if (item) Object.assign(item, fields);
+          else personal[collection].push({ id: uid(), ...defaults, ...fields });
+        });
+        redrawAt(target);
+      },
+      () => {
+        mutate(personal => { personal[collection] = personal[collection].filter(entry => entry.id !== item.id); }, true);
+        redrawAt(target);
+      }
+    );
+  }
+
+  function openJob(target, job) {
+    editJob(job, t, editor(fields => {
+      mutate(personal => {
+        if (job) Object.assign(job, fields);
+        else {
+          ui.jobId = uid();
+          personal.jobs.push({ id: ui.jobId, ...fields, shifts: [] });
+        }
+      });
+      redrawAt(target);
+    }, () => {
+      mutate(personal => { personal.jobs = personal.jobs.filter(entry => entry.id !== job.id); }, true);
+      redrawAt(target);
+    }));
+  }
+
+  function openShift(target, id) {
+    const job = target.dataset.job ? data().jobs.find(entry => entry.id === target.dataset.job) : activeJob();
+    if (!job) return;
+    const shift = job.shifts.find(entry => entry.id === id);
+    if (id && !shift) return;
+    const date = today().startsWith(ui.month) ? today() : ui.month + '-01';
+    editShift(shift, date, t, editor(fields => {
+      mutate(() => {
+        if (shift) Object.assign(shift, fields);
+        else job.shifts.push({ id: uid(), ...fields });
+        if (!target.dataset.job) ui.month = fields.date.slice(0, 7);
+      });
+      redrawAt(target);
+    }, () => {
+      mutate(() => { job.shifts = job.shifts.filter(entry => entry.id !== shift.id); }, true);
+      redrawAt(target);
+    }));
+  }
+
+  function click(target) {
+    const { life: action, id, date } = target.dataset;
+    const personal = data();
+    const direction = action.endsWith('-prev') ? -1 : 1;
+    switch (action) {
+      case 'task':
+      case 'note': {
+        const collection = action === 'task' ? 'tasks' : 'notes';
+        const item = personal[collection].find(entry => entry.id === id);
+        editEntry(action, item, date, t, entryEditor(target, collection, item, action === 'task' ? { done: false } : {}));
+        return;
+      }
+      case 'event': {
+        const item = personal.events.find(event => event.id === id);
+        editEvent(item, date, t, entryEditor(target, 'events', item));
+        return;
+      }
+      case 'city':
+        chooseCity(personal.city, state().lang, t, city => {
+          mutate(current => { current.city = city; });
+          redrawAt(target);
+        });
+        return;
+      case 'weather-retry':
+        weather(document.querySelector('[data-weather]'), personal.city, true);
+        document.querySelector('.life-panel-head [data-life="city"]')?.focus();
+        return;
+      case 'job': openJob(target, personal.jobs.find(job => job.id === id)); return;
+      case 'shift': openShift(target, id); return;
+      case 'plans-today': ui.plansDate = today(); break;
+      case 'plans-prev':
+      case 'plans-next': {
+        const next = shiftDate(ui.plansDate, direction);
+        if (validDate(next)) ui.plansDate = next;
+        break;
+      }
+      case 'calendar-select': ui.calendarDate = date; break;
+      case 'calendar-today': ui.calendarDate = today(); break;
+      case 'calendar-prev':
+      case 'calendar-next': {
+        const next = ui.calendarMode === 'month' ? shiftMonth(ui.calendarDate, direction) :
+          shiftDate(ui.calendarDate, direction * (ui.calendarMode === 'week' ? 7 : 1));
+        if (validDate(next)) ui.calendarDate = next;
+        break;
+      }
+      case 'work-prev':
+      case 'work-next': {
+        const next = shiftMonth(ui.month + '-01', direction);
+        if (validDate(next)) ui.month = next.slice(0, 7);
+        break;
+      }
+      default: return;
+    }
+    redrawAt(target);
+  }
+
+  function change(target) {
+    const { lifeCheck, lifeValue, id } = target.dataset;
+    if (lifeValue === 'shift-start' || lifeValue === 'shift-end') {
+      const shift = activeJob()?.shifts.find(item => item.id === id);
+      if (!shift) return;
+      const field = lifeValue === 'shift-start' ? 'start' : 'end';
+      const edited = { ...shift, [field]: target.value };
+      if (!validShift(edited)) {
+        target.value = shift[field];
+        notify(t(edited.start === edited.end ? 'equalShiftTimes' : 'requiredTime'));
+        return;
+      }
+      mutate(() => { shift[field] = target.value; });
+      redrawAt(target);
+      return;
+    }
+    if (lifeCheck) {
+      const item = lifeCheck === 'task' ? data().tasks.find(task => task.id === id) : activeJob()?.shifts.find(shift => shift.id === id);
+      if (!item) return;
+      mutate(() => { item[lifeCheck === 'task' ? 'done' : 'lunch'] = target.checked; });
+    }
+    if (lifeValue === 'plans-date' && validDate(target.value)) ui.plansDate = target.value;
+    if (lifeValue === 'calendar-date' && validDate(target.value)) ui.calendarDate = target.value;
+    if (lifeValue === 'calendar-mode') ui.calendarMode = target.value;
+    if (lifeValue === 'work-month' && validDate(target.value + '-01')) ui.month = target.value;
+    if (lifeValue === 'job-select') ui.jobId = target.value;
+    redrawAt(target);
+  }
+
+  return { render, click, change };
+}

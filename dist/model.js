@@ -1,4 +1,5 @@
 import { normalizeReleases,validateProjectReleases } from './releases.js';
+import { validatePersonal } from './personal-model.js';
 export const uid = () => globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const nodeTypes = ['project','note','tasks','links','tags','chart'];
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -160,6 +161,7 @@ export function seed() {
 function string(v,max=20000) { return typeof v==='string' && v.length<=max; }
 export function validateState(s) {
   if(!s || s.version!==1 || !['ru','uk','en'].includes(s.lang) || !['light','dark','system'].includes(s.theme) || !Array.isArray(s.projects) || !s.projects.length || s.projects.length>200) return false;
+  if(s.personal!==undefined && !validatePersonal(s.personal)) return false;
   const projectIds=new Set();
   for(const p of s.projects) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
