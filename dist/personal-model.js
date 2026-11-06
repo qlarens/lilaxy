@@ -1,4 +1,5 @@
-export const eventColors = ['#a78bfa', '#60a5fa', '#34d399', '#fbbf24', '#fb923c', '#f87171', '#f472b6', '#9c9db4'];
+const gray = '#9c9db4';
+export const eventColors = ['#a78bfa', '#60a5fa', '#34d399', '#fbbf24', '#fb923c', '#f87171', '#f472b6', gray];
 export const currencies = ['PLN', 'EUR', 'USD', 'UAH', 'RUB', 'GBP', 'CZK', 'CHF', 'CAD', 'AUD', 'KZT', 'BYN'];
 export const emptyPersonal = () => ({ tasks: [], notes: [], events: [], jobs: [], city: null });
 export const defaultJob = { name: '', currency: 'PLN', pay: 'hourly', rate: 0, salary: 0, plannedHours: 160, breakMinutes: 0, paidBreak: true, lunchCost: 0 };
@@ -73,7 +74,7 @@ export function calendarEvents({ events, jobs }) {
     start: shift.start,
     end: shift.end,
     allDay: false,
-    color: eventColors[1]
+    color: gray
   })));
   return [...events.map(event => ({ ...event, jobId: null })), ...shifts];
 }

@@ -51,6 +51,7 @@ test('the calendar and daily agenda derive hourly shifts from their job, includi
   const nextDay = dayEvents(calendarEvents(personal), '2026-12-01');
   assert.deepEqual(nextDay.map(({ id, jobId, start, end }) => ({ id, jobId, start, end })),
     [{ id: shift.id, jobId: job.id, start: '22:00', end: '06:00' }]);
+  assert.equal(nextDay[0].color, '#9c9db4');
   const calendar = calendarView(calendarEvents(personal), night.date, 'month', 'en', t);
   assert.match(calendar, /data-life="shift"\s+data-job="job" data-id="night"/);
   assert.match(calendar, /22:00 – 06:00 \(\+1\)/);
