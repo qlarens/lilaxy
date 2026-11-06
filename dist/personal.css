@@ -364,8 +364,6 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 }
 .life-time-column {
   position: relative; border-inline-start: 1px solid var(--border); user-select: none;
-  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) / 2 - 1px),
-    color-mix(in srgb, var(--border) 55%, transparent) calc(var(--hour) / 2 - 1px) calc(var(--hour) / 2));
 }
 .life-time-slot {
   display: block; width: 100%; height: var(--hour); padding: 0; border-bottom: 1px solid var(--border);
