@@ -369,10 +369,9 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 }
 .life-time-slot {
   display: block; width: 100%; height: var(--hour); padding: 0; border-bottom: 1px solid var(--border);
-  cursor: crosshair;
+  cursor: default;
 }
 .life-time-slot:focus-visible { outline-offset: -2px; }
-.life-time-slot:hover { background: var(--accent-faint); }
 .life-time-event, .life-time-preview {
   display: flex; flex-direction: column; align-items: start; gap: 2px; padding: 4px 6px;
   min-width: 0; overflow: hidden; text-align: start; font-size: 11px; border-radius: 5px;
