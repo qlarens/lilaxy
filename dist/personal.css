@@ -40,6 +40,8 @@
   width: min(100%, 1232px);
   padding: 30px 32px 48px;
   margin-inline: auto;
+}
+.life-page:not(.life-calendar-page), .life-calendar-scroll {
   animation: life-enter .25s ease both;
 }
 @keyframes life-enter {
