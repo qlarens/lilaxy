@@ -33,7 +33,7 @@ export function weekStart(date) {
 }
 
 const validTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-const minutesOf = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+export const minutesOf = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 export function shiftMinutes(start, end) {
   const duration = minutesOf(end) - minutesOf(start);
   return duration < 0 ? duration + 1440 : duration;

@@ -3,12 +3,13 @@ import { openDialog } from './dialogs.js';
 import { eventColors, validEvent } from './personal-model.js';
 import { dateField, lifeIcon } from './personal-views.js';
 import { searchCities } from './personal-weather.js';
+import { markdownField } from './markdown-field.js';
 
 export function editEntry(kind, item, date, t, editor) {
   const note = kind === 'note';
   const body = `<label>${t('title')}<input name="title" value="${esc(item?.title)}" maxlength="200" required autofocus></label>
     <label>${t('date')}${dateField('date', item?.date ?? date)}</label>
-    ${note ? `<label>${t('content')}<textarea name="body" rows="6" maxlength="20000" required>${esc(item?.body)}</textarea></label>` : ''}`;
+    ${note ? markdownField(item?.body, t, { name: 'body', label: 'content', hint: 'content', plain: true, required: true }) : ''}`;
   editor(item ? 'edit' : note ? 'newPersonalNote' : 'newPersonalTask', body, (data, form) => {
     const entry = { title: data.get('title').trim(), date: data.get('date') };
     if (note) entry.body = data.get('body').trim();
@@ -19,19 +20,19 @@ export function editEntry(kind, item, date, t, editor) {
   }, item ? 'delete' : '');
 }
 
-export function editEvent(event, date, t, editor) {
+export function editEvent(event, date, t, editor, range = {}) {
   const colors = ['Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Gray'];
   const body = `<label>${t('title')}<input name="title" value="${esc(event?.title)}" maxlength="200" required autofocus></label>
     <label class="life-check-label"><input type="checkbox" name="allDay" ${event?.allDay ? 'checked' : ''}>${t('allDay')}</label>
     <div class="life-field-pair"><label>${t('startDate')}${dateField('date', event?.date ?? date)}</label>
-    <label>${t('endDate')}${dateField('endDate', event?.endDate ?? date)}</label></div>
-    <div class="life-field-pair" data-event-times><label>${t('start')}<input type="time" name="start" value="${event?.start || '09:00'}" required></label>
-    <label>${t('end')}<input type="time" name="end" value="${event?.end || '10:00'}" required></label></div>
+    <label>${t('endDate')}${dateField('endDate', event?.endDate ?? range.endDate ?? date)}</label></div>
+    <div class="life-field-pair" data-event-times><label>${t('start')}<input type="time" name="start" value="${event?.start || range.start || '09:00'}" required></label>
+    <label>${t('end')}<input type="time" name="end" value="${event?.end || range.end || '10:00'}" required></label></div>
     <fieldset class="board-picker"><legend>${t('eventColor')}</legend><div class="board-color-choices">
     ${eventColors.map((color, i) => `<label class="board-choice-label" title="${t('boardColor' + colors[i])}">
       <input type="radio" name="color" value="${color}" ${color === (event?.color ?? eventColors[0]) ? 'checked' : ''} aria-label="${t('boardColor' + colors[i])}">
       <span class="board-color-choice" style="--swatch:${color}"></span></label>`).join('')}</div></fieldset>
-    <label>${t('description')}<textarea name="body" rows="3" maxlength="4000">${esc(event?.body)}</textarea></label>`;
+    ${markdownField(event?.body, t, { name: 'body', label: 'description', hint: 'description', limit: 4000, plain: true })}`;
   const form = editor(event ? 'editEvent' : 'newEvent', body, (data, form) => {
     const allDay = data.has('allDay');
     const entry = { title: data.get('title').trim(), body: data.get('body').trim(), date: data.get('date'),

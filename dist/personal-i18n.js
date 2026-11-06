@@ -28,6 +28,7 @@ const labels = {
   prevPeriod: ['Предыдущий период', 'Попередній період', 'Previous period'],
   nextPeriod: ['Следующий период', 'Наступний період', 'Next period'],
   calendarView: ['Вид календаря', 'Вигляд календаря', 'Calendar view'],
+  calendarDragHint: ['Зажмите и потяните по сетке, чтобы выбрать время', 'Затисніть і потягніть по сітці, щоб вибрати час', 'Press and drag on the grid to choose a time'],
   startDate: ['Дата начала', 'Дата початку', 'Start date'],
   endDate: ['Дата окончания', 'Дата завершення', 'End date'],
   date: ['Дата', 'Дата', 'Date'],

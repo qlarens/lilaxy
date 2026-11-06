@@ -111,7 +111,7 @@
 .life-progress progress::-webkit-progress-value { border-radius: 8px; background: var(--accent); }
 .life-progress progress::-moz-progress-bar { border-radius: 8px; background: var(--accent); }
 
-.life-dashboard, .life-calendar-layout {
+.life-dashboard {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -212,7 +212,7 @@
   overflow-wrap: anywhere;
   transition: background .18s ease, border-color .18s ease;
 }
-.life-note span, .life-event small {
+.life-note-body, .life-event small {
   white-space: pre-line;
   color: var(--muted);
   font-size: 12px;
@@ -261,8 +261,19 @@
   text-align: center;
 }
 .life-page :is(.primary-button, .secondary-button) .icon { width: 15px; height: 15px; flex-shrink: 0; }
-.life-calendar-layout { grid-template-columns: minmax(0, 2.35fr) minmax(225px, 1fr); }
-.life-calendar-layout:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.life-calendar-scroll { scrollbar-gutter: auto; }
+.life-calendar-page {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 2vw, 24px);
+}
+.life-calendar-page > .life-page-head { margin-bottom: 14px; }
+.life-calendar-page h1 { font-size: clamp(24px, 3vw, 34px); }
+.life-calendar-page:not(.is-month) .life-calendar { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.life-calendar-page.is-month .life-calendar { flex-shrink: 0; }
+.life-calendar-page.is-month > .life-panel + .life-panel { margin-top: 12px; }
 .life-calendar-toolbar, .life-calendar-heading {
   display: flex;
   align-items: center;
@@ -302,7 +313,6 @@
   text-align: left;
   transition: background .18s ease;
 }
-.life-calendar-grid.week .life-day-cell { min-height: 106px; }
 .life-day-cell:nth-child(7n + 1) { border-inline-start: 0; }
 .life-day-cell.out-of-month { background: var(--bg); color: var(--muted); }
 .life-day-cell:hover, .life-day-cell[aria-pressed="true"] { background: var(--accent-faint); }
@@ -329,7 +339,66 @@
   font-size: 9px;
 }
 .life-cell-events small { color: var(--muted); font-size: 9px; }
-.life-day-agenda { padding: 14px; border-top: 1px solid var(--border); }
+.life-time-hint { color: var(--muted); font-size: 11px; margin-inline-end: auto; }
+.life-time-scroll { flex: 1; overflow: auto; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; }
+.life-time-grid { --hour: 56px; --axis: 56px; --days: 7; min-width: 680px; }
+.life-time-grid.single-day { --days: 1; min-width: 0; }
+.life-time-head, .life-time-body { display: grid; grid-template-columns: var(--axis) repeat(var(--days), minmax(0, 1fr)); }
+.life-time-head { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
+.life-time-date {
+  min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px;
+  color: var(--muted); font-size: 10px; text-transform: uppercase;
+}
+.life-time-date strong { display: grid; place-items: center; width: 29px; height: 29px; font-size: 19px; color: var(--text); }
+button.life-time-date:hover, .life-time-date[data-selected] { background: var(--accent-faint); }
+.life-time-date[aria-current="date"] strong { background: var(--accent); color: var(--surface); border-radius: 50%; }
+.life-time-all-label, .life-time-all {
+  min-height: 26px; padding: 3px; border-top: 1px solid var(--border);
+}
+.life-time-all-label { align-content: center; color: var(--muted); font-size: 9px; }
+.life-time-all { display: grid; align-content: start; gap: 3px; border-inline-start: 1px solid var(--border); max-height: 96px; overflow-y: auto; }
+.life-time-axis, .life-time-corner, .life-time-all-label { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.life-time-axis span {
+  display: block; height: var(--hour); padding: 3px 8px; text-align: end;
+  color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums;
+}
+.life-time-column {
+  position: relative; border-inline-start: 1px solid var(--border); user-select: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) / 2 - 1px),
+    color-mix(in srgb, var(--border) 55%, transparent) calc(var(--hour) / 2 - 1px) calc(var(--hour) / 2));
+}
+.life-time-slot {
+  display: block; width: 100%; height: var(--hour); padding: 0; border-bottom: 1px solid var(--border);
+  cursor: crosshair;
+}
+.life-time-slot:focus-visible { outline-offset: -2px; }
+.life-time-slot:hover { background: var(--accent-faint); }
+.life-time-event, .life-time-preview {
+  display: flex; flex-direction: column; align-items: start; gap: 2px; padding: 4px 6px;
+  min-width: 0; overflow: hidden; text-align: start; font-size: 11px; border-radius: 5px;
+}
+.life-time-event {
+  border-inline-start: 3px solid var(--event-color);
+  background: color-mix(in srgb, var(--event-color) 26%, var(--surface));
+}
+.life-time-event:hover, .life-time-event:focus-visible {
+  z-index: 1; background: color-mix(in srgb, var(--event-color) 42%, var(--surface));
+}
+.life-time-event strong, .life-time-event small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life-time-event small { font-size: 10px; font-variant-numeric: tabular-nums; }
+.life-time-event[data-compact], .life-time-preview { padding-block: 0; line-height: 12px; }
+.life-time-event[data-compact] small { display: none; }
+.life-time-column > :is(.life-time-event, .life-time-preview) {
+  position: absolute; top: calc(var(--start) * var(--hour) / 60);
+  height: max(12px, calc(var(--duration) * var(--hour) / 60 - 1px));
+}
+.life-time-column > .life-time-event {
+  left: calc(var(--lane) * 100% / var(--lanes) + 2px); width: calc(100% / var(--lanes) - 4px);
+}
+.life-time-preview {
+  inset-inline: 2px; z-index: 1; pointer-events: none; border: 1px solid var(--accent);
+  background: var(--accent-soft); color: var(--text); font-weight: 600;
+}
 
 .life-weather-location {
   display: flex;
@@ -433,12 +502,10 @@
 .life-dialog-delete button { color: var(--danger); }
 .life-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media (max-width: 1080px) {
-  .life-calendar-layout { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .life-scroll { scrollbar-gutter: auto; }
   .life-page { padding: 20px 14px 30px; }
+  .life-calendar-page { padding: 12px; }
   .life-page-head { gap: 12px; }
   .life-day-banner { padding: 16px; }
   .life-panel-head { padding-inline: 12px; }
@@ -450,7 +517,6 @@
   .life-progress { width: 100%; }
   .life-page-head { align-items: flex-start; flex-wrap: wrap; }
   .life-day-cell { padding: 4px 3px; min-height: 62px; }
-  .life-calendar-grid.week .life-day-cell { min-height: 76px; }
   .life-metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
   .life-metrics > div { padding: 12px; }
   .life-metrics > div:last-child { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--border); border-radius: 0; }

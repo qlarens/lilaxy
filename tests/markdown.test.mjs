@@ -7,7 +7,9 @@ import {formatMarkdown,safeMarkdownURL,cleanMarkdownDocument} from '../dist/mark
 import {markdownField} from '../dist/markdown-field.js';
 import {translate} from '../dist/i18n.js';
 import {seed,loadState} from '../dist/model.js';
-const manager=()=>new MarkdownManager({extensions:[StarterKit.configure({underline:false}),Image,Markdown]});
+import {colorMarks} from '../src/color-marks.js';
+import {coloredTextContent,parseColoredText,renderColoredText,serializeColoredText} from '../dist/text-colors.js';
+const manager=()=>new MarkdownManager({extensions:[StarterKit.configure({underline:false}),Image,Markdown,...colorMarks]});
 
 test('lists with inline placeholders from the reference survive a Markdown round trip',()=>{
   const md=['%prisonevo_rank%','%prisonevo_level%','%prisonevo_rank_name%','%prisonevo_level_name%','%prisonevo_broken_blocks%','%prisonevo_mined_blocks%'].map(s=>'- `'+s+'`').join('\n');
@@ -44,4 +46,26 @@ test('the field escapes imported content and exposes a labelled toolbar in every
     assert.ok(!html.includes('<img'));assert.ok(html.includes('&lt;/textarea&gt;'));assert.ok(html.includes('role="toolbar"'));
     assert.ok(html.includes(`aria-label="${t('mdCode')}"`));assert.ok(html.includes('name="description"'));assert.ok(html.includes('data-md="source"'));
   }
+});
+
+test('text color, highlight and Markdown emphasis survive editing the same fragment',()=>{
+  const parser=manager();
+  const source='Hello **<span style="color:#ad405a"><mark style="background-color:#fbe47c">world</mark></span>**!';
+  const value=parser.serialize(parser.parse(source));
+  const marks=parser.parse(value).content[0].content[1].marks;
+  assert.deepEqual(Object.fromEntries(marks.map(mark=>[mark.type,mark.attrs?.color])),{
+    bold:undefined,textColor:'#ad405a',textHighlight:'#fbe47c'
+  });
+  assert.equal(parser.serialize(parser.parse(value)),value);
+});
+
+test('colored plain text round-trips with punctuation and newlines, and escapes imported HTML',()=>{
+  const source='**literal**\n<span style="color:#ad405a;background-color:#fbe47c;">A &amp; &lt;B&gt;</span>\n';
+  const doc=parseColoredText(source);
+  assert.equal(doc.content[1].content[0].marks.length,2);
+  assert.equal(serializeColoredText(doc),source);
+  assert.equal(coloredTextContent(source),'**literal**\nA & <B>\n');
+  assert.equal(renderColoredText(source),source);
+  const unsafe='<span style="color:#ad405a;" onclick="alert(1)"><img src=x></span>';
+  assert.ok(!renderColoredText(unsafe).includes('<'));
 });

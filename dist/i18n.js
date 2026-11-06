@@ -117,3 +117,6 @@ Object.assign(en,{"latestBoardReleases":"Latest releases","noBoardReleases":"No 
 Object.assign(ru,{"boardReorderHint":"Перетащите для изменения порядка досок. С клавиатуры: Alt + ← / →"});
 Object.assign(uk,{"boardReorderHint":"Перетягніть для зміни порядку дощок. З клавіатури: Alt + ← / →"});
 Object.assign(en,{"boardReorderHint":"Drag to reorder boards. Keyboard: Alt + ← / →"});
+Object.assign(ru,{mdTextColor:'Цвет текста',mdHighlightColor:'Выделение',mdApplyColor:'Применить цвет',mdClearColor:'Сбросить цвет',mdFieldTooLong:'Максимум {limit} символов с учётом разметки.'});
+Object.assign(uk,{mdTextColor:'Колір тексту',mdHighlightColor:'Виділення',mdApplyColor:'Застосувати колір',mdClearColor:'Скинути колір',mdFieldTooLong:'Максимум {limit} символів з урахуванням розмітки.'});
+Object.assign(en,{mdTextColor:'Text color',mdHighlightColor:'Highlight',mdApplyColor:'Apply color',mdClearColor:'Clear color',mdFieldTooLong:'Maximum {limit} characters, including formatting.'});

@@ -1,5 +1,5 @@
 import { taskReleaseFields } from './release-views.js';
-import { markdownField,bindMarkdownField } from './markdown-field.js';
+import { markdownField } from './markdown-field.js';
 import { esc,uid,validTaskDetails } from './model.js';
 import { icon } from './icons.js';
 
@@ -20,7 +20,6 @@ export function taskFields(task,t,p={releases:[],boards:[]}){
     <fieldset class="task-todos"><legend>${t('subtasks')} <span class="task-todo-count"></span></legend><div class="task-todo-list">${(task.todos||[]).map(todo=>todoRow(todo,t)).join('')}</div><button type="button" class="text-button" data-add-todo>${icon('plus')}${t('addSubtask')}</button></fieldset>`;
 }
 export function bindTaskFields(root,t){
-  bindMarkdownField(root,t);
   const list=root.querySelector('.task-todo-list'),start=root.querySelector('[name=startDate]'),end=root.querySelector('[name=endDate]');
   const update=()=>{
     const rows=[...list.children];

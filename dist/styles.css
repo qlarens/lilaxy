@@ -272,6 +272,16 @@ dialog:has(.md-field){width:680px}
 .dialog-body .md-link-panel input{flex:1;min-width:130px;width:0;padding:7px 9px;font-size:11px}
 .md-link-panel>div{display:flex;align-items:center;gap:12px}
 .md-link-panel .text-button{font-size:11px}
+.md-color-control{display:inline-flex;align-items:center;gap:2px;padding-inline-start:2px;border:1px solid var(--border);border-radius:5px}
+.md-apply-color{padding:5px 4px;font-size:10px;color:var(--muted)}
+.md-apply-color:hover{color:var(--accent-strong);background:var(--accent-faint)}
+.dialog-body .md-color-control input[type=color]{width:22px;height:22px;padding:2px;border:0;border-radius:3px}
+.md-toolbar .md-color-control .md-tool{width:22px;height:24px}
+.md-color-control .md-tool .icon{width:12px;height:12px}
+.md-visual mark{color:inherit}
+.md-plain .md-visual .tiptap,.dialog-body .md-plain textarea.md-source{min-height:90px;white-space:pre-wrap}
+.md-plain .md-visual p{margin:0}
+.md-plain .md-status:not(:has([data-md-count]:not(:empty))){display:none}
 @media(max-width:420px){.md-toolbar{padding:5px}.md-toolbar .md-tool{width:27px;height:27px}.dialog-body .md-block{width:100px}.md-divider{margin:0 2px}.md-visual .tiptap{padding:12px;min-height:160px}.md-visual h1{font-size:21px}.md-status{font-size:8px}}
 
 /* Project versions connect release planning to the existing task boards. */

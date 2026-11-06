@@ -1,0 +1,59 @@
+import { esc } from './model.js';
+
+export const colorStyles = { textColor: 'color', textHighlight: 'background-color' };
+export const safeTextColor = value => /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+
+// Only the spans written by the editor are interpreted. Everything else stays plain text.
+const span = /<span style="(color:#[0-9a-f]{6};)?(background-color:#[0-9a-f]{6};)?">([^<>\r\n]*)<\/span>/gi;
+const entities = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
+function runs(value) {
+  const result = [];
+  let end = 0;
+  for (const match of value.matchAll(span)) {
+    const [, color, highlight, content] = match;
+    if (!color && !highlight) continue;
+    if (match.index > end) result.push({ text: value.slice(end, match.index) });
+    result.push({
+      text: content.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity]),
+      textColor: safeTextColor(color?.slice(-8, -1)),
+      textHighlight: safeTextColor(highlight?.slice(-8, -1))
+    });
+    end = match.index + match[0].length;
+  }
+  if (end < value.length) result.push({ text: value.slice(end) });
+  return result;
+}
+
+function styled(text, colors) {
+  const style = Object.entries(colorStyles).map(([name, property]) =>
+    safeTextColor(colors[name]) ? `${property}:${safeTextColor(colors[name])};` : '').join('');
+  return style && text ? `<span style="${style}">${esc(text)}</span>` : text;
+}
+
+export function renderColoredText(value = '') {
+  return runs(value).map(run => run.textColor || run.textHighlight ? styled(run.text, run) : esc(run.text)).join('');
+}
+
+export const coloredTextContent = (value = '') => runs(value).map(run => run.text).join('');
+
+export function parseColoredText(value) {
+  return {
+    type: 'doc',
+    content: value.split(/\r\n?|\n/).map(line => ({
+      type: 'paragraph',
+      content: runs(line).filter(run => run.text).map(run => ({
+        type: 'text', text: run.text,
+        marks: Object.keys(colorStyles).filter(name => run[name]).map(type => ({ type, attrs: { color: run[type] } }))
+      }))
+    }))
+  };
+}
+
+export function serializeColoredText(doc) {
+  return doc.content.map(paragraph => (paragraph.content || []).map(node => {
+    if (node.type === 'hardBreak') return '\n';
+    const colors = Object.fromEntries((node.marks || []).map(mark => [mark.type, mark.attrs?.color]));
+    return styled(node.text || '', colors);
+  }).join('')).join('\n');
+}

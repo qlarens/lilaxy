@@ -5,10 +5,11 @@ import { dayView, calendarView } from './personal-views.js';
 import { workView, editJob, editShift } from './personal-work.js';
 import { editEntry, editEvent, chooseCity, deleteLifeButton } from './personal-editors.js';
 import { mountWeather } from './personal-weather.js';
+import { mountCalendarGrid } from './calendar-grid.js';
 
 export function personalWorkspace({ state, t, mutate, confirm, redraw, notify }) {
   const initialDate = today();
-  const ui = { plansDate: initialDate, calendarDate: initialDate, calendarMode: 'month', month: initialDate.slice(0, 7), jobId: '' };
+  const ui = { plansDate: initialDate, calendarDate: initialDate, calendarMode: 'week', month: initialDate.slice(0, 7), jobId: '' };
   const data = () => state().personal ?? emptyPersonal();
   const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
   const weather = mountWeather(t);
@@ -19,7 +20,13 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
     if (view === 'personalWork') {
       container.innerHTML = workView(personal.jobs, activeJob(), ui.month, lang, t);
     } else if (view === 'personalCalendar') {
+      const old = container.querySelector('[data-calendar-scroll]');
+      const position = old && { top: old.scrollTop, left: ui.calendarMode === 'week' ? old.scrollLeft : 0 };
       container.innerHTML = calendarView(calendarEvents(personal), ui.calendarDate, ui.calendarMode, lang, t);
+      const grid = container.querySelector('[data-calendar-scroll]');
+      if (grid) mountCalendarGrid(grid, (slot, range) => {
+        editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
+      }, position);
     } else {
       const dashboard = view === 'personalToday';
       container.innerHTML = dayView(personal, dashboard ? today() : ui.plansDate, lang, t, dashboard);
@@ -29,8 +36,10 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
 
   function redrawAt(target) {
     const { life, lifeCheck, lifeValue, id, date, job } = target.dataset;
+    const slot = target.matches('[data-time-minute]') &&
+      `[data-time-date="${target.parentElement.dataset.timeDate}"] [data-time-minute="${target.dataset.timeMinute}"]`;
     redraw();
-    const next = [...document.querySelectorAll('#view [data-life], #view [data-life-check], #view [data-life-value]')]
+    const next = slot ? document.querySelector(slot) : [...document.querySelectorAll('#view [data-life], #view [data-life-check], #view [data-life-value]')]
       .find(el => life === el.dataset.life && lifeCheck === el.dataset.lifeCheck && lifeValue === el.dataset.lifeValue &&
         id === el.dataset.id && job === el.dataset.job && (life !== 'calendar-select' || date === el.dataset.date));
     (next ?? document.querySelector('#view h1'))?.focus({ preventScroll: true });
@@ -146,6 +155,11 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
         break;
       }
       case 'calendar-select': ui.calendarDate = date; break;
+      case 'calendar-day':
+        if (ui.calendarMode === 'day') return;
+        ui.calendarDate = date;
+        ui.calendarMode = 'day';
+        break;
       case 'calendar-today': ui.calendarDate = today(); break;
       case 'calendar-prev':
       case 'calendar-next': {

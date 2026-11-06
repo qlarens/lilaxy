@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
 import test from 'node:test';
 import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate } from '../dist/personal-model.js';
 import { loadState, validateState } from '../dist/model.js';
@@ -62,4 +63,59 @@ test('the calendar and daily agenda derive hourly shifts from their job, includi
   hourly.shifts = [];
   assert.equal(calendarEvents(personal).length, 0);
   assert.equal(personal.events.length, 0);
+});
+
+test('the time grid splits overnight shifts and lays out overlapping events side by side', () => {
+  const date = shift.date;
+  const night = calendarEvents({ events: [], jobs: [job] })[0];
+  const late = { ...night, id: 'late', jobId: null, start: '22:30', end: '23:30', endDate: date };
+  assert.deepEqual(timedEntries([night, late], date).map(({ start, end, lane, lanes }) => [start, end, lane, lanes]),
+    [[1320, 1440, 0, 2], [1350, 1410, 1, 2]]);
+  assert.deepEqual(timedEntries([night], '2026-12-01').map(({ start, end }) => [start, end]), [[0, 360]]);
+  assert.deepEqual(timedRange(date, 1425, 1440), { date, endDate: '2026-12-01', start: '23:45', end: '00:00' });
+});
+
+test('dragging on a day column previews and opens one event with the snapped time range', t => {
+  const preview = { style: { setProperty() {} }, setAttribute() {}, remove() {} };
+  const restore = Object.keys({ document: 0, requestAnimationFrame: 0, cancelAnimationFrame: 0 }).map(key => [key, globalThis[key]]);
+  globalThis.document = { createElement: () => preview };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    for (const [key, previous] of restore) {
+      if (previous === undefined) delete globalThis[key];
+      else globalThis[key] = previous;
+    }
+  });
+  const column = {
+    offsetHeight: 1440, dataset: { timeDate: '2026-11-06' },
+    getBoundingClientRect: () => ({ top: 0, height: 1440 }),
+    append() {}, setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}
+  };
+  const slot = { parentElement: column, focus() {} };
+  const handlers = {};
+  const scroll = {
+    querySelector: selector => selector === '.life-time-head' ? { querySelector: () => null } : column,
+    clientWidth: 700, addEventListener: (name, fn) => { handlers[name] = fn; }
+  };
+  const selections = [];
+  mountCalendarGrid(scroll, (_slot, range) => selections.push(range));
+  const pointer = (event, y) => handlers[event]({
+    button: 0, isPrimary: true, pointerType: 'mouse', pointerId: 1,
+    clientY: y, target: { closest: () => slot }, preventDefault() {}
+  });
+
+  pointer('pointerdown', 550);
+  pointer('pointermove', 632);
+  assert.equal(preview.textContent, '09:00 – 10:30');
+  pointer('pointerup', 632);
+  pointer('lostpointercapture');
+  assert.deepEqual(selections, [{ date: '2026-11-06', endDate: '2026-11-06', start: '09:00', end: '10:30' }]);
+
+  pointer('pointerdown', 630);
+  pointer('pointermove', 550);
+  assert.equal(preview.textContent, '09:15 – 10:30');
+  pointer('pointercancel');
+  pointer('pointerup', 550);
+  assert.equal(selections.length, 1);
 });
