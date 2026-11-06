@@ -1,5 +1,5 @@
 import { esc } from './model.js';
-import { dayEvents, shiftDate, minutesOf } from './personal-model.js';
+import { dayEvents, shiftDate, minutesOf, today } from './personal-model.js';
 
 const dayMinutes = 24 * 60;
 const step = 15;
@@ -74,6 +74,32 @@ export function calendarTimeGrid(events, dates, current, selected, formatDate, t
       </div>
     </div>
   </div>`;
+}
+
+export function mountCalendarClock(scroll) {
+  const indicator = document.createElement('div');
+  indicator.className = 'life-time-now';
+  indicator.setAttribute('aria-hidden', 'true');
+  let timer;
+
+  function update() {
+    if (!scroll.isConnected) return;
+    const now = new Date();
+    const column = scroll.querySelector(`[data-time-date="${today(now)}"]`);
+    if (column) {
+      indicator.style.setProperty('--minute', now.getHours() * 60 + now.getMinutes());
+      if (indicator.parentElement !== column) column.append(indicator);
+    } else {
+      indicator.remove();
+    }
+    timer = setTimeout(update, 60000 - now.getSeconds() * 1000 - now.getMilliseconds());
+  }
+
+  update();
+  return () => {
+    clearTimeout(timer);
+    indicator.remove();
+  };
 }
 
 export function mountCalendarGrid(scroll, open, previous) {

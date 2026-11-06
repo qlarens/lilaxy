@@ -5,7 +5,7 @@ import { dayView, calendarView } from './personal-views.js';
 import { workView, editJob, editShift } from './personal-work.js';
 import { editEntry, editEvent, chooseCity, deleteLifeButton } from './personal-editors.js';
 import { mountWeather } from './personal-weather.js';
-import { mountCalendarGrid } from './calendar-grid.js';
+import { mountCalendarClock, mountCalendarGrid } from './calendar-grid.js';
 
 export function personalWorkspace({ state, t, mutate, confirm, redraw, notify }) {
   const initialDate = today();
@@ -13,8 +13,11 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
   const data = () => state().personal ?? emptyPersonal();
   const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
   const weather = mountWeather(t);
+  let stopCalendarClock;
 
   function render(container, view) {
+    stopCalendarClock?.();
+    stopCalendarClock = undefined;
     const personal = data();
     const lang = state().lang;
     if (view === 'personalWork') {
@@ -24,9 +27,12 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       const position = old && { top: old.scrollTop, left: ui.calendarMode === 'week' ? old.scrollLeft : 0 };
       container.innerHTML = calendarView(calendarEvents(personal), ui.calendarDate, ui.calendarMode, lang, t);
       const grid = container.querySelector('[data-calendar-scroll]');
-      if (grid) mountCalendarGrid(grid, (slot, range) => {
-        editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
-      }, position);
+      if (grid) {
+        mountCalendarGrid(grid, (slot, range) => {
+          editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
+        }, position);
+        stopCalendarClock = mountCalendarClock(grid);
+      }
     } else {
       const dashboard = view === 'personalToday';
       container.innerHTML = dayView(personal, dashboard ? today() : ui.plansDate, lang, t, dashboard);

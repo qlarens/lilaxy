@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
+import { mountCalendarClock, mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
 import test from 'node:test';
 import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate } from '../dist/personal-model.js';
 import { loadState, validateState } from '../dist/model.js';
@@ -119,4 +119,37 @@ test('dragging on a day column previews and opens one event with the snapped tim
   pointer('pointercancel');
   pointer('pointerup', 550);
   assert.equal(selections.length, 1);
+});
+
+test('the calendar clock moves each minute and follows today across midnight', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 10, 6, 23, 58, 45) });
+  const previousDocument = globalThis.document;
+  const indicator = {
+    style: { setProperty: (_, minute) => { indicator.minute = minute; } },
+    setAttribute() {},
+    remove() { this.parentElement = null; }
+  };
+  globalThis.document = { createElement: () => indicator };
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  const columns = Object.fromEntries(['2026-11-06', '2026-11-07'].map(date => {
+    const column = { append: element => { element.parentElement = column; } };
+    return [`[data-time-date="${date}"]`, column];
+  }));
+  const scroll = { isConnected: true, querySelector: selector => columns[selector] };
+  const stop = mountCalendarClock(scroll);
+
+  assert.equal(indicator.parentElement, columns['[data-time-date="2026-11-06"]']);
+  assert.equal(indicator.minute, 1438);
+  t.mock.timers.tick(15000);
+  assert.equal(indicator.minute, 1439);
+  t.mock.timers.tick(60000);
+  assert.equal(indicator.parentElement, columns['[data-time-date="2026-11-07"]']);
+  assert.equal(indicator.minute, 0);
+  delete columns['[data-time-date="2026-11-07"]'];
+  t.mock.timers.tick(60000);
+  assert.equal(indicator.parentElement, null);
+  stop();
 });

@@ -345,6 +345,7 @@
 .life-time-grid.single-day { --days: 1; min-width: 0; }
 .life-time-head, .life-time-body { display: grid; grid-template-columns: var(--axis) repeat(var(--days), minmax(0, 1fr)); }
 .life-time-head { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
+.life-time-body { isolation: isolate; }
 .life-time-date {
   min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px;
   color: var(--muted); font-size: 10px; text-transform: uppercase;
@@ -358,6 +359,7 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-time-all-label { align-content: center; color: var(--muted); font-size: 9px; }
 .life-time-all { display: grid; align-content: start; gap: 3px; border-inline-start: 1px solid var(--border); max-height: 96px; overflow-y: auto; }
 .life-time-axis, .life-time-corner, .life-time-all-label { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.life-time-axis { z-index: 3; }
 .life-time-axis span {
   display: block; height: var(--hour); padding: 3px 8px; text-align: end;
   color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums;
@@ -395,6 +397,14 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-time-preview {
   inset-inline: 2px; z-index: 1; pointer-events: none; border: 1px solid var(--accent);
   background: var(--accent-soft); color: var(--text); font-weight: 600;
+}
+.life-time-now {
+  position: absolute; inset-inline: 0; top: calc(var(--minute) * var(--hour) / 60);
+  z-index: 2; height: 2px; background: var(--danger); pointer-events: none;
+}
+.life-time-now::before {
+  content: ''; position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
+  width: 9px; height: 9px; border-radius: 50%; background: inherit;
 }
 
 .life-weather-location {
