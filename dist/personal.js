@@ -1,6 +1,6 @@
 import { uid, esc } from './model.js';
 import { openDialog } from './dialogs.js';
-import { emptyPersonal, today, shiftDate, shiftMonth, validDate, validShift, calendarEvents } from './personal-model.js';
+import { emptyPersonal, today, shiftDate, shiftMonth, validDate, validEvent, validShift, calendarEvents } from './personal-model.js';
 import { dayView, calendarView } from './personal-views.js';
 import { workView, editJob, editShift } from './personal-work.js';
 import { editEntry, editEvent, chooseCity, deleteLifeButton } from './personal-editors.js';
@@ -30,7 +30,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       if (grid) {
         mountCalendarGrid(grid, (slot, range) => {
           editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
-        }, position);
+        }, position, resizeCalendarEvent);
         stopCalendarClock = mountCalendarClock(grid);
       }
     } else {
@@ -38,6 +38,14 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       container.innerHTML = dayView(personal, dashboard ? today() : ui.plansDate, lang, t, dashboard);
       if (dashboard) weather(container.querySelector('[data-weather]'), personal.city);
     }
+  }
+
+  function resizeCalendarEvent(chip, timing) {
+    const event = data().events.find(item => item.id === chip.dataset.id);
+    if (!event || event.allDay || !validEvent({ ...event, ...timing })) return;
+    if (event.end === timing.end && event.endDate === timing.endDate) return;
+    mutate(() => Object.assign(event, timing));
+    redrawAt(chip);
   }
 
   function redrawAt(target) {

@@ -37,12 +37,19 @@ export function timedEntries(events, date) {
   return entries;
 }
 
-function eventChip(event, subtitle, position = '', compact = false) {
+function eventChip(event, date, segment) {
+  const { start, end, lane, lanes } = segment ?? {};
+  const subtitle = segment ? `${time(start)} – ${time(end)}` : '';
+  const position = segment ? `--start:${start};--duration:${end - start};--lane:${lane};--lanes:${lanes}` : '';
+  const resize = segment && !event.jobId && (date === event.endDate ||
+    end === dayMinutes && event.end === '00:00' && shiftDate(date, 1) === event.endDate);
+  const minimumEnd = date === event.date ? Math.floor(start / step) * step + step : 0;
   return `<button type="button" class="life-time-event" data-life="${event.jobId ? 'shift' : 'event'}"
     data-id="${esc(event.id)}" ${event.jobId ? `data-job="${esc(event.jobId)}"` : ''}
-    ${compact ? 'data-compact' : ''} style="--event-color:${event.color};${position}"
+    ${segment && end - start < 30 ? 'data-compact' : ''} style="--event-color:${event.color};${position}"
     title="${esc([event.title, subtitle].filter(Boolean).join(' · '))}">
-    <strong>${esc(event.title)}</strong>${subtitle ? `<small>${subtitle}</small>` : ''}</button>`;
+    <strong>${esc(event.title)}</strong>${subtitle ? `<small>${subtitle}</small>` : ''}
+    ${resize ? `<span class="life-time-resize" data-time-resize data-start="${start}" data-end="${end}" data-minimum-end="${minimumEnd}" aria-hidden="true"></span>` : ''}</button>`;
 }
 
 export function calendarTimeGrid(events, dates, current, selected, formatDate, t) {
@@ -61,15 +68,14 @@ export function calendarTimeGrid(events, dates, current, selected, formatDate, t
             <span>${esc(formatDate(date, { weekday: 'short' }))}</span><strong>${Number(date.slice(-2))}</strong></${tag}>`;
         }).join('')}
         <div class="life-time-all-label">${t('allDay')}</div>
-        ${days.map(({ entries }) => `<div class="life-time-all">${entries.filter(event => event.allDay).map(event => eventChip(event, '')).join('')}</div>`).join('')}
+        ${days.map(({ entries }) => `<div class="life-time-all">${entries.filter(event => event.allDay).map(event => eventChip(event)).join('')}</div>`).join('')}
       </div>
       <div class="life-time-body">
         <div class="life-time-axis" aria-hidden="true">${hours.map(hour => `<span>${hour}</span>`).join('')}</div>
         ${days.map(({ date, entries }) => `<div class="life-time-column" ${date ? `data-time-date="${date}"` : ''}>
           ${date ? hours.map((hour, index) => `<button type="button" class="life-time-slot" data-time-minute="${index * 60}"
             tabindex="${index === 8 ? 0 : -1}" aria-label="${esc(`${t('newEvent')} · ${formatDate(date, { day: 'numeric', month: 'short' })}, ${hour}`)}"></button>`).join('') : ''}
-          ${timedEntries(entries, date).map(({ event, start, end, lane, lanes }) =>
-            eventChip(event, `${time(start)} – ${time(end)}`, `--start:${start};--duration:${end - start};--lane:${lane};--lanes:${lanes}`, end - start < 30)).join('')}
+          ${timedEntries(entries, date).map(segment => eventChip(segment.event, date, segment)).join('')}
         </div>`).join('')}
       </div>
     </div>
@@ -102,7 +108,7 @@ export function mountCalendarClock(scroll) {
   };
 }
 
-export function mountCalendarGrid(scroll, open, previous) {
+export function mountCalendarGrid(scroll, open, previous, resizeEvent) {
   const head = scroll.querySelector('.life-time-head');
   const column = scroll.querySelector('[data-time-date]');
   scroll.scrollTop = previous?.top ?? (column?.offsetHeight ?? 0) / 3;
@@ -113,9 +119,26 @@ export function mountCalendarGrid(scroll, open, previous) {
   preview.setAttribute('aria-hidden', 'true');
   let drag, frame, touch, hold;
 
+  function minuteAt(column, y) {
+    const bounds = column.getBoundingClientRect();
+    return (y - bounds.top) / bounds.height * dayMinutes;
+  }
+
+  function showResize(selection, end) {
+    const { chip, start, timeLabel } = selection;
+    chip.style.setProperty('--duration', end - start);
+    chip.toggleAttribute('data-compact', end - start < 30);
+    timeLabel.textContent = `${time(start)} – ${time(end)}`;
+  }
+
   function update() {
-    const bounds = drag.column.getBoundingClientRect();
-    const minutes = (drag.y - bounds.top) / bounds.height * dayMinutes;
+    const minutes = minuteAt(drag.column, drag.y);
+    if (drag.chip) {
+      const boundary = Math.round((drag.originalEnd + minutes - drag.anchor) / step) * step;
+      drag.end = drag.moved ? Math.min(dayMinutes, Math.max(drag.minimumEnd, boundary)) : drag.originalEnd;
+      showResize(drag, drag.end);
+      return;
+    }
     const upward = drag.moved && minutes < drag.anchor && drag.anchor > 0;
     const anchor = drag.anchor;
     const boundary = Math.round(minutes / step) * step;
@@ -151,13 +174,22 @@ export function mountCalendarGrid(scroll, open, previous) {
     frame = undefined;
     preview.remove();
     if (selection.pointer && selection.column.hasPointerCapture(selection.id)) selection.column.releasePointerCapture(selection.id);
-    if (commit) open(selection.slot, timedRange(selection.column.dataset.timeDate, selection.start, selection.end));
+    if (selection.chip) {
+      showResize(selection, selection.originalEnd);
+      selection.chip.removeAttribute('data-resizing');
+      scroll.classList.remove('life-time-resizing');
+      if (commit && selection.end !== selection.originalEnd) {
+        const { end, endDate } = timedRange(selection.column.dataset.timeDate, selection.start, selection.end);
+        resizeEvent(selection.chip, { end, endDate });
+      }
+    } else if (commit) {
+      open(selection.slot, timedRange(selection.column.dataset.timeDate, selection.start, selection.end));
+    }
   }
 
   function begin(slot, id, y, pointer) {
     const column = slot.parentElement;
-    const bounds = column.getBoundingClientRect();
-    const anchorPosition = (y - bounds.top) / bounds.height * dayMinutes;
+    const anchorPosition = minuteAt(column, y);
     const anchor = Math.min(dayMinutes - step, Math.max(0, Math.floor(anchorPosition / step) * step));
     if (pointer) {
       slot.focus({ preventScroll: true });
@@ -168,6 +200,19 @@ export function mountCalendarGrid(scroll, open, previous) {
     update();
   }
 
+  function beginResize(handle, id, y) {
+    const chip = handle.parentElement;
+    const column = chip.parentElement;
+    const { start, end, minimumEnd } = handle.dataset;
+    chip.focus({ preventScroll: true });
+    column.setPointerCapture(id);
+    drag = { chip, column, id, pointer: true, start: Number(start), originalEnd: Number(end),
+      minimumEnd: Number(minimumEnd), anchor: minuteAt(column, y), origin: y, y, moved: false,
+      timeLabel: chip.querySelector('small') };
+    chip.setAttribute('data-resizing', '');
+    scroll.classList.add('life-time-resizing');
+  }
+
   function move(y) {
     drag.y = y;
     drag.moved ||= Math.abs(y - drag.origin) > 4;
@@ -175,10 +220,18 @@ export function mountCalendarGrid(scroll, open, previous) {
   }
 
   scroll.addEventListener('pointerdown', event => {
+    if (drag || event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return;
     const slot = event.target.closest('[data-time-minute]');
-    if (!slot || drag || event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return;
-    event.preventDefault();
-    begin(slot, event.pointerId, event.clientY, true);
+    if (slot) {
+      event.preventDefault();
+      begin(slot, event.pointerId, event.clientY, true);
+      return;
+    }
+    const handle = event.target.closest('[data-time-resize]');
+    if (handle && resizeEvent) {
+      event.preventDefault();
+      beginResize(handle, event.pointerId, event.clientY);
+    }
   });
   scroll.addEventListener('pointermove', event => {
     if (!drag?.pointer || event.pointerId !== drag.id) return;
@@ -251,6 +304,10 @@ export function mountCalendarGrid(scroll, open, previous) {
     next.focus();
   });
   scroll.addEventListener('click', event => {
+    if (event.pointerType !== 'touch' && event.target.closest('[data-time-resize]')) {
+      event.stopPropagation();
+      return;
+    }
     const slot = event.target.closest('[data-time-minute]');
     if (!slot) return;
     const start = Number(slot.dataset.timeMinute);

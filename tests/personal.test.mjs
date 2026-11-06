@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mountCalendarClock, mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
+import { calendarTimeGrid, mountCalendarClock, mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
 import test from 'node:test';
 import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate } from '../dist/personal-model.js';
 import { loadState, validateState } from '../dist/model.js';
@@ -76,7 +76,20 @@ test('the time grid splits overnight shifts and lays out overlapping events side
   assert.deepEqual(timedRange(date, 1425, 1440), { date, endDate: '2026-12-01', start: '23:45', end: '00:00' });
 });
 
-test('dragging on a day column previews and opens one event with the snapped time range', t => {
+test('only the ending segment of a timed calendar event has a resize handle', () => {
+  const date = shift.date;
+  const endDate = '2026-12-01';
+  const night = calendarEvents({ events: [], jobs: [job] })[0];
+  const event = { ...night, id: 'trip', jobId: null, endDate };
+  const chips = event => calendarTimeGrid([night, event], [date, endDate], date, date, value => value, key => key)
+    .match(/<button[^>]*class="life-time-event"[^>]*>[\s\S]*?<\/button>/g);
+  assert.deepEqual(chips(event).map(chip => chip.includes('data-time-resize')), [false, false, false, true]);
+  const midnight = chips({ ...event, end: '00:00' }).filter(chip => chip.includes('data-time-resize'));
+  assert.equal(midnight.length, 1);
+  assert.match(midnight[0], /data-start="1320" data-end="1440"/);
+});
+
+test('dragging previews and commits one snapped range when creating or resizing an event', t => {
   const preview = { style: { setProperty() {} }, setAttribute() {}, remove() {} };
   const restore = Object.keys({ document: 0, requestAnimationFrame: 0, cancelAnimationFrame: 0 }).map(key => [key, globalThis[key]]);
   globalThis.document = { createElement: () => preview };
@@ -97,13 +110,15 @@ test('dragging on a day column previews and opens one event with the snapped tim
   const handlers = {};
   const scroll = {
     querySelector: selector => selector === '.life-time-head' ? { querySelector: () => null } : column,
-    clientWidth: 700, addEventListener: (name, fn) => { handlers[name] = fn; }
+    clientWidth: 700, addEventListener: (name, fn) => { handlers[name] = fn; },
+    classList: { add() {}, remove() {} }
   };
   const selections = [];
-  mountCalendarGrid(scroll, (_slot, range) => selections.push(range));
-  const pointer = (event, y) => handlers[event]({
+  const resized = [];
+  mountCalendarGrid(scroll, (_slot, range) => selections.push(range), null, (_chip, timing) => resized.push(timing));
+  const pointer = (event, y, target = { '[data-time-minute]': slot }) => handlers[event]({
     button: 0, isPrimary: true, pointerType: 'mouse', pointerId: 1,
-    clientY: y, target: { closest: () => slot }, preventDefault() {}
+    clientY: y, target: { closest: selector => target[selector] }, preventDefault() {}
   });
 
   pointer('pointerdown', 550);
@@ -119,6 +134,30 @@ test('dragging on a day column previews and opens one event with the snapped tim
   pointer('pointercancel');
   pointer('pointerup', 550);
   assert.equal(selections.length, 1);
+
+  const label = { textContent: '09:00 – 10:30' };
+  const chip = {
+    parentElement: column, focus() {}, style: { setProperty() {} }, toggleAttribute() {},
+    setAttribute() {}, removeAttribute() {}, querySelector: () => label
+  };
+  const handle = { parentElement: chip, dataset: { start: '540', end: '630', minimumEnd: '555' } };
+  const resize = { '[data-time-resize]': handle };
+  pointer('pointerdown', 627, resize);
+  pointer('pointermove', 673);
+  assert.equal(label.textContent, '09:00 – 11:15');
+  pointer('pointerup', 673);
+  pointer('lostpointercapture');
+  assert.deepEqual(resized, [{ end: '11:15', endDate: '2026-11-06' }]);
+  assert.equal(selections.length, 1);
+
+  pointer('pointerdown', 627, resize);
+  pointer('pointermove', 510);
+  assert.equal(label.textContent, '09:00 – 09:15');
+  pointer('pointercancel');
+  assert.equal(label.textContent, '09:00 – 10:30');
+  pointer('pointerdown', 627, resize);
+  pointer('pointerup', 627);
+  assert.equal(resized.length, 1);
 });
 
 test('the calendar clock moves each minute and follows today across midnight', t => {
