@@ -41,14 +41,17 @@ export function shiftMinutes(start, end) {
 }
 
 export function shiftTotals(shift, job) {
+  if (shift.worked !== true) return { minutes: 0, paidMinutes: 0, lunch: 0, breakDeduction: 0, pay: 0 };
   const minutes = shiftMinutes(shift.start, shift.end);
   const breakMinutes = Math.min(minutes, job.breakMinutes);
   const paidMinutes = job.paidBreak ? minutes : minutes - breakMinutes;
   const hourlyCents = Math.round(job.rate * 100);
   const lunch = shift.lunch ? Math.round(job.lunchCost * 100) : 0;
   if (job.pay === 'fixed') {
-    const breakDeduction = Math.round(Math.round(job.salary * 100) * (minutes - paidMinutes) / (job.plannedHours * 60));
-    return { minutes, paidMinutes, lunch, breakDeduction, pay: -breakDeduction - lunch };
+    const salaryCents = Math.round(job.salary * 100);
+    const gross = Math.round(salaryCents * minutes / (job.plannedHours * 60));
+    const paid = Math.round(salaryCents * paidMinutes / (job.plannedHours * 60));
+    return { minutes, paidMinutes, lunch, breakDeduction: gross - paid, pay: paid - lunch };
   }
   const gross = Math.round(hourlyCents * minutes / 60);
   const breakDeduction = Math.round(hourlyCents * (minutes - paidMinutes) / 60);
@@ -56,7 +59,7 @@ export function shiftTotals(shift, job) {
 }
 
 export function monthTotals(job, shifts) {
-  const totals = { minutes: 0, paidMinutes: 0, lunch: 0, breakDeduction: 0, pay: job.pay === 'fixed' ? Math.round(job.salary * 100) : 0 };
+  const totals = { minutes: 0, paidMinutes: 0, lunch: 0, breakDeduction: 0, pay: 0 };
   for (const shift of shifts) {
     const entry = shiftTotals(shift, job);
     for (const key of Object.keys(totals)) totals[key] += entry[key];
@@ -65,7 +68,7 @@ export function monthTotals(job, shifts) {
 }
 
 export function calendarEvents({ events, jobs }) {
-  const shifts = jobs.filter(job => job.pay === 'hourly').flatMap(job => job.shifts.map(shift => ({
+  const shifts = jobs.flatMap(job => job.shifts.map(shift => ({
     id: shift.id,
     jobId: job.id,
     title: job.name,
@@ -111,7 +114,8 @@ export function validEvent(event) {
 
 export function validShift(shift) {
   return validDate(shift.date) && validTime(shift.start) && validTime(shift.end) &&
-    shift.start !== shift.end && typeof shift.lunch === 'boolean';
+    shift.start !== shift.end && typeof shift.lunch === 'boolean' &&
+    (shift.worked === undefined || typeof shift.worked === 'boolean');
 }
 
 export function validJob(job) {

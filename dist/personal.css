@@ -516,6 +516,8 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-shifts input[type="time"] { min-height: 32px; padding: 4px 6px; }
 .life-shifts sup { color: var(--muted); }
 .life-shift-pay { font-weight: 650; }
+.life-accrual-hint { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; line-height: 1.6; }
+.life-worked-check { accent-color: var(--green); }
 .life-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .life-field-pair[hidden] { display: none; }
 .life-field-pair input { min-width: 0; max-width: 100%; }

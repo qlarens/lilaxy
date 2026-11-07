@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { esc } from './model.js';
-import { currencies, defaultJob, monthTotals, shiftTotals, validJob, validShift } from './personal-model.js';
+import { currencies, defaultJob, monthTotals, shiftTotals, shiftMinutes, validJob, validShift } from './personal-model.js';
 import { dateField, emptyLine, formatDate, lifeButton, lifeIcon, periodNav } from './personal-views.js';
 
 const money = (cents, job, lang) => new Intl.NumberFormat(lang, {
@@ -40,7 +40,7 @@ export function workView(jobs, job, month, lang, t) {
     `<div><span>${t(label)}</span><strong>${value}</strong>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const deductions = `<dl class="life-deductions"><div><dt>${t('breakDeduction')}</dt><dd>${price(totals.breakDeduction)}</dd></div>
     <div><dt>${t('lunchDeduction')}</dt><dd>${price(totals.lunch)}</dd></div></dl>`;
-  const columns = ['date', 'start', 'end', 'hoursWorked', 'lunch', fixed ? 'shiftDeductions' : 'shiftPay'];
+  const columns = ['date', 'shiftWorked', 'start', 'end', 'scheduledHours', 'lunch', 'shiftPay'];
   return `<div class="life-page">${title}
     <div class="life-work-controls">
       <div class="life-toolbar"><label class="life-job-select"><span class="life-sr">${t('jobs')}</span>
@@ -51,10 +51,10 @@ export function workView(jobs, job, month, lang, t) {
     </div>
     <section class="life-panel life-work-summary" aria-label="${t('totalPay')}">
       <div class="life-metrics">
-        ${metric('shiftCount', shifts.length)}
-        ${metric('hoursWorked', hours(totals.minutes, t), fixed ? '' : `${t('hoursPaid')} · ${hours(totals.paidMinutes, t)}`)}
+        ${metric('shiftCount', shifts.length, `${t('shiftWorked')} · ${shifts.filter(shift => shift.worked === true).length}`)}
+        ${metric('hoursWorked', hours(totals.minutes, t), `${t('hoursPaid')} · ${hours(totals.paidMinutes, t)}`)}
         ${metric('totalPay', price(totals.pay), fixed ? `${t('fixedPay')} · ${price(Math.round(job.salary * 100))}` : `${t('hourlyPay')} · ${price(Math.round(job.rate * 100))}`)}
-      </div>${deductions}</section>
+      </div>${deductions}<p class="life-accrual-hint">${t('shiftAccrualHint')}</p></section>
     <section class="life-panel"><header class="life-panel-head"><span class="life-section-icon">${icon('clock')}</span>
       <h2>${esc(formatDate(month + '-01', lang, { month: 'long', year: 'numeric' }))}</h2>
       ${lifeButton('shift', 'plus', t('newShift'), '', 'primary-button')}</header>
@@ -67,9 +67,10 @@ export function workView(jobs, job, month, lang, t) {
           const date = esc(formatDate(shift.date, lang, { day: 'numeric', month: 'short', weekday: 'short' }));
           const timeField = key => `<input type="time" data-life-value="shift-${key}" ${ref} value="${shift[key]}" required aria-label="${t(key)} · ${date} · ${shift.start}">`;
           return `<tr><th scope="row"><button type="button" data-life="shift" ${ref}>${date}</button></th>
+            <td><input type="checkbox" class="life-worked-check" data-life-check="worked" ${ref} ${shift.worked === true ? 'checked' : ''} aria-label="${t('shiftWorked')} · ${date} · ${shift.start}"></td>
             <td>${timeField('start')}</td><td>${timeField('end')}${shift.end < shift.start ? ` <sup aria-label="${t('nextDay')}" title="${t('nextDay')}">+1</sup>` : ''}</td>
-            <td>${hours(entry.minutes, t)}</td><td><input type="checkbox" data-life-check="lunch" ${ref} ${shift.lunch ? 'checked' : ''} aria-label="${t('lunch')} · ${date} · ${shift.start}"></td>
-            <td class="life-shift-pay">${price(fixed ? -entry.pay : entry.pay)}</td>
+            <td>${hours(shiftMinutes(shift.start, shift.end), t)}</td><td><input type="checkbox" data-life-check="lunch" ${ref} ${shift.lunch ? 'checked' : ''} aria-label="${t('lunch')} · ${date} · ${shift.start}"></td>
+            <td class="life-shift-pay" ${shift.worked === true ? '' : `title="${t('shiftNotAccrued')}"`}>${shift.worked === true ? price(entry.pay) : '—'}</td>
             <td>${lifeIcon('shift', 'more', t('editShift') + ' · ' + shift.date + ' · ' + shift.start, ref)}</td></tr>`;
         }).join('')}</tbody></table></div>` : `<div class="life-panel-body">${emptyLine('clock', t('noShifts'))}</div>`}
     </section></div>`;
@@ -115,9 +116,11 @@ export function editShift(shift, date, t, editor) {
     <div class="life-field-pair"><label>${t('start')}${time24Field('start', shift?.start ?? '09:00', t)}</label>
     <label>${t('end')}${time24Field('end', shift?.end ?? '17:00', t)}</label></div>
     <p class="life-field-hint">${t('shiftTimeHint')}</p>
-    <label class="life-check-label"><input type="checkbox" name="lunch" ${shift?.lunch ? 'checked' : ''}>${t('lunch')}</label>`;
+    <label class="life-check-label"><input type="checkbox" name="lunch" ${shift?.lunch ? 'checked' : ''}>${t('lunch')}</label>
+    <label class="life-check-label"><input type="checkbox" name="worked" ${shift?.worked === true ? 'checked' : ''}>${t('shiftWorked')}</label>
+    <p class="life-field-hint">${t('shiftAccrualHint')}</p>`;
   const form = editor(shift ? 'editShift' : 'newShift', body, (data, form) => {
-    const entry = { date: data.get('date'), start: data.get('start'), end: data.get('end'), lunch: data.has('lunch') };
+    const entry = { date: data.get('date'), start: data.get('start'), end: data.get('end'), lunch: data.has('lunch'), worked: data.has('worked') };
     if (validShift(entry)) return entry;
     const control = form.querySelector('[data-time24="end"] [data-time-hour]');
     control.setCustomValidity(t('equalShiftTimes'));

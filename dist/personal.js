@@ -227,9 +227,10 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       return;
     }
     if (lifeCheck) {
+      if (!['task', 'lunch', 'worked'].includes(lifeCheck)) return;
       const item = lifeCheck === 'task' ? data().tasks.find(task => task.id === id) : activeJob()?.shifts.find(shift => shift.id === id);
       if (!item) return;
-      mutate(() => { item[lifeCheck === 'task' ? 'done' : 'lunch'] = target.checked; });
+      mutate(() => { item[lifeCheck === 'task' ? 'done' : lifeCheck] = target.checked; });
     }
     if (lifeValue === 'plans-date' && validDate(target.value)) ui.plansDate = target.value;
     if (lifeValue === 'calendar-date' && validDate(target.value)) ui.calendarDate = target.value;

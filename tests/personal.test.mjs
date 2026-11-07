@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { calendarTimeGrid, mountCalendarClock, mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
 import test from 'node:test';
-import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate } from '../dist/personal-model.js';
+import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate, validShift } from '../dist/personal-model.js';
+import { workView } from '../dist/personal-work.js';
 import { loadState, validateState } from '../dist/model.js';
 import { calendarView, dayView } from '../dist/personal-views.js';
 import { translate } from '../dist/i18n.js';
 
-const shift = { id: 'night', date: '2026-11-30', start: '22:00', end: '06:00', lunch: true };
+const shift = { id: 'night', date: '2026-11-30', start: '22:00', end: '06:00', lunch: true, worked: true };
 const job = { ...defaultJob, id: 'job', name: 'Night shift', rate: 30, breakMinutes: 30, paidBreak: false, lunchCost: 12, shifts: [shift] };
 
 test('unpaid breaks and lunches reduce pay while scheduled hours retain the full shift duration', () => {
@@ -19,11 +20,11 @@ test('unpaid breaks and lunches reduce pay while scheduled hours retain the full
   assert.equal(month.pay, 396000);
 });
 
-test('fixed salary starts with the monthly amount and deducts breaks using planned hours', () => {
+test('fixed salary accrues for worked paid hours and deducts lunches', () => {
   const salaried = { ...job, pay: 'fixed', salary: 4800, plannedHours: 160 };
-  assert.equal(monthTotals(salaried, []).pay, 480000);
+  assert.equal(monthTotals(salaried, []).pay, 0);
   assert.deepEqual(monthTotals(salaried, [shift]), {
-    minutes: 480, paidMinutes: 450, lunch: 1200, breakDeduction: 1500, pay: 477300
+    minutes: 480, paidMinutes: 450, lunch: 1200, breakDeduction: 1500, pay: 21300
   });
 });
 
@@ -41,7 +42,7 @@ test('personal data round-trips alongside legacy projects and invalid events are
   assert.ok(!validateState(state));
 });
 
-test('the calendar and daily agenda derive hourly shifts from their job, including overnight shifts', () => {
+test('the calendar and daily agenda include shifts for both pay types, including overnight shifts', () => {
   const night = { ...shift };
   const hourly = { ...job, shifts: [night] };
   const salaried = { ...job, id: 'salaried', name: 'Salaried job', pay: 'fixed' };
@@ -50,20 +51,69 @@ test('the calendar and daily agenda derive hourly shifts from their job, includi
 
   const nextDay = dayEvents(calendarEvents(personal), '2026-12-01');
   assert.deepEqual(nextDay.map(({ id, jobId, start, end }) => ({ id, jobId, start, end })),
-    [{ id: shift.id, jobId: job.id, start: '22:00', end: '06:00' }]);
+    [{ id: shift.id, jobId: job.id, start: '22:00', end: '06:00' },
+      { id: shift.id, jobId: 'salaried', start: '22:00', end: '06:00' }]);
   assert.equal(nextDay[0].color, '#9c9db4');
   const calendar = calendarView(calendarEvents(personal), night.date, 'month', 'en', t);
   assert.match(calendar, /data-life="shift"\s+data-job="job" data-id="night"/);
   assert.match(calendar, /22:00 – 06:00 \(\+1\)/);
   assert.match(dayView(personal, '2026-12-01', 'en', t, true), /Night shift/);
-  assert.doesNotMatch(calendar, /Salaried job/);
+  assert.match(calendar, /Salaried job/);
 
   night.end = '00:00';
-  assert.equal(dayEvents(calendarEvents(personal), '2026-12-01').length, 0);
+  assert.equal(dayEvents(calendarEvents(personal), '2026-12-01').length, 1);
   assert.equal(dayEvents(calendarEvents(personal), night.date)[0].end, '00:00');
   hourly.shifts = [];
+  assert.equal(calendarEvents(personal).length, 1);
+  salaried.shifts = [];
   assert.equal(calendarEvents(personal).length, 0);
   assert.equal(personal.events.length, 0);
+});
+
+test('only explicitly worked shifts accrue hours, breaks, lunch deductions and pay', () => {
+  const pending = { ...shift, id: 'pending', worked: false };
+  const legacy = { ...pending }; delete legacy.worked;
+  const zero = { minutes: 0, paidMinutes: 0, lunch: 0, breakDeduction: 0, pay: 0 };
+  assert.deepEqual(shiftTotals(pending, job), zero);
+  assert.deepEqual(shiftTotals(legacy, job), zero);
+  assert.deepEqual(monthTotals(job, [pending, legacy]), zero);
+  const entries = [shift, pending];
+  assert.deepEqual(monthTotals(job, entries), shiftTotals(shift, job));
+  pending.worked = true;
+  assert.equal(monthTotals(job, entries).pay, 42600);
+  assert.equal(monthTotals(job, entries).minutes, 960);
+  pending.worked = false;
+  assert.deepEqual(monthTotals(job, entries), shiftTotals(shift, job));
+  for (const worked of ['true', 1, null]) assert.equal(validShift({ ...shift, worked }), false);
+});
+
+test('a full set of worked salaried hours earns the monthly salary; planned shifts do not add to it', () => {
+  const salaried = { ...job, pay: 'fixed', salary: 4800, plannedHours: 160, breakMinutes: 0, lunchCost: 0 };
+  const worked = { ...shift, lunch: false };
+  const planned = { ...worked, worked: false };
+  assert.equal(monthTotals(salaried, [planned]).pay, 0);
+  assert.equal(monthTotals(salaried, [worked, planned]).pay, 24000);
+  assert.equal(monthTotals(salaried, Array(20).fill(worked)).pay, 480000);
+});
+
+test('planned shifts remain in the calendar and worked status persists without marking legacy shifts', () => {
+  const state = loadState({ getItem: () => null }).state;
+  const legacy = { ...shift, id: 'legacy' }; delete legacy.worked;
+  const pending = { ...shift, id: 'pending', worked: false };
+  state.personal = { ...emptyPersonal(), jobs: [{ ...job, shifts: [legacy, pending, shift] }] };
+  const before = calendarEvents(state.personal);
+  assert.equal(before.length, 3);
+  pending.worked = true;
+  assert.deepEqual(calendarEvents(state.personal), before);
+  const restored = loadState({ getItem: () => JSON.stringify(state) });
+  assert.equal(restored.error, undefined);
+  assert.deepEqual(restored.state.personal, state.personal);
+  assert.equal(restored.state.personal.jobs[0].shifts[0].worked, undefined);
+  const t = key => translate('ru', key);
+  const html = workView(state.personal.jobs, state.personal.jobs[0], '2026-11', 'ru', t);
+  assert.match(html, /data-life-check="worked"/);
+  assert.match(html, /Отработано/);
+  assert.match(html, /Запланировано · пока не начислено/);
 });
 
 test('the time grid splits overnight shifts and lays out overlapping events side by side', () => {
