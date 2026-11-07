@@ -116,14 +116,34 @@ test('planned shifts remain in the calendar and worked status persists without m
   assert.match(html, /Запланировано · пока не начислено/);
 });
 
-test('the time grid splits overnight shifts and lays out overlapping events side by side', () => {
+test('the time grid splits overnight shifts and layers shorter overlapping events above longer events', () => {
   const date = shift.date;
   const night = calendarEvents({ events: [], jobs: [job] })[0];
   const late = { ...night, id: 'late', jobId: null, start: '22:30', end: '23:30', endDate: date };
-  assert.deepEqual(timedEntries([night, late], date).map(({ start, end, lane, lanes }) => [start, end, lane, lanes]),
-    [[1320, 1440, 0, 2], [1350, 1410, 1, 2]]);
+  assert.deepEqual(timedEntries([night, late], date).map(({ start, end, depth, layer }) => [start, end, depth, layer]),
+    [[1320, 1440, 0, 1], [1350, 1410, 1, 2]]);
   assert.deepEqual(timedEntries([night], '2026-12-01').map(({ start, end }) => [start, end]), [[0, 360]]);
   assert.deepEqual(timedRange(date, 1425, 1440), { date, endDate: '2026-12-01', start: '23:45', end: '00:00' });
+});
+
+test('shorter events stack on top even when they start first, with independent overlaps sharing an inset', () => {
+  const date = '2026-11-07';
+  const event = (id, start, end) => ({ id, date, endDate: date, start, end, allDay: false });
+  const events = [event('early-short', '08:00', '09:30'), event('long', '09:00', '15:00'),
+    event('short', '10:00', '10:30'), event('shortest', '10:00', '10:15'), event('adjacent', '15:00', '16:00')];
+  const entries = timedEntries(events, date), byId = Object.fromEntries(entries.map(entry => [entry.event.id, entry]));
+  assert.ok(byId['early-short'].layer > byId.long.layer);
+  assert.ok(byId.short.layer > byId.long.layer);
+  assert.ok(byId.shortest.layer > byId.short.layer);
+  assert.equal(byId['early-short'].depth, byId.short.depth);
+  assert.equal(byId.shortest.depth, byId.short.depth + 1);
+  assert.equal(byId.adjacent.depth, 0); assert.equal(byId.adjacent.overlap, false);
+  const geometry = values => timedEntries(values, date).map(({ event, depth, stackDepth, layer }) => ({ id: event.id, depth, stackDepth, layer }));
+  assert.deepEqual(geometry([...events].reverse()), geometry(events));
+  const nested = Array.from({ length: 10 }, (_, index) => event('nested-' + index, '10:00', `1${9 - index}:30`));
+  const stacked = timedEntries(nested, date);
+  assert.equal(Math.max(...stacked.map(entry => entry.depth)), 9);
+  assert.ok(stacked.every(entry => entry.stackDepth === 9));
 });
 
 test('only the ending segment of a timed calendar event has a resize handle', () => {

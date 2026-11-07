@@ -35,18 +35,28 @@ export function timedEntries(events, date) {
     end: event.date === date && event.jobId && event.end < event.start ? dayMinutes :
       event.endDate === date ? minutesOf(event.end) : dayMinutes
   })).filter(entry => entry.end > entry.start).sort((a, b) => a.start - b.start || b.end - a.end);
-  let group = [], lanes = [], groupEnd = 0;
-  const finish = () => { for (const entry of group) entry.lanes = lanes.length; };
+  let group = [], groupEnd = 0;
+  const finish = () => {
+    // Put longer events underneath shorter ones, regardless of their start order.
+    const duration = ({ event }) => Math.max(0, (asDate(event.endDate) - asDate(event.date)) / 86400000) * dayMinutes +
+      minutesOf(event.end) - minutesOf(event.start) + (event.jobId && event.endDate === event.date && event.end < event.start ? dayMinutes : 0);
+    const layers = [...group].sort((a, b) => duration(b) - duration(a) || a.start - b.start ||
+      `${a.event.jobId || ''}:${a.event.id}`.localeCompare(`${b.event.jobId || ''}:${b.event.id}`));
+    for (let index = 0; index < layers.length; index++) {
+      const entry = layers[index];
+      const underneath = layers.slice(0, index).filter(other => other.start < entry.end && entry.start < other.end);
+      entry.depth = underneath.length ? Math.max(...underneath.map(other => other.depth)) + 1 : 0;
+      entry.layer = index + 1;
+    }
+    const stackDepth = Math.max(0, ...layers.map(entry => entry.depth));
+    for (const entry of group) { entry.stackDepth = stackDepth; entry.overlap = group.length > 1; }
+  };
   for (const entry of entries) {
     if (entry.start >= groupEnd) {
       finish();
       group = [];
-      lanes = [];
       groupEnd = 0;
     }
-    const free = lanes.findIndex(end => end <= entry.start);
-    entry.lane = free < 0 ? lanes.length : free;
-    lanes[entry.lane] = entry.end;
     group.push(entry);
     groupEnd = Math.max(groupEnd, entry.end);
   }
@@ -55,9 +65,9 @@ export function timedEntries(events, date) {
 }
 
 function eventChip(event, date, segment) {
-  const { start, end, lane, lanes } = segment ?? {};
+  const { start, end, depth, stackDepth, layer, overlap } = segment ?? {};
   const subtitle = segment ? `${time(start)} – ${time(end)}` : '';
-  const position = segment ? `--start:${start};--duration:${end - start};--lane:${lane};--lanes:${lanes}` : '';
+  const position = segment ? `--start:${start};--duration:${end - start};--depth:${depth};--stack-depth:${stackDepth};--layer:${layer}` : '';
   const resize = segment && !event.jobId && (date === event.endDate ||
     end === dayMinutes && event.end === '00:00' && shiftDate(date, 1) === event.endDate);
   const minimumEnd = date === event.date ? Math.floor(start / step) * step + step : 0;
@@ -65,7 +75,8 @@ function eventChip(event, date, segment) {
     data-id="${esc(event.id)}" ${event.jobId ? `data-job="${esc(event.jobId)}"` : ''}
     data-event-date="${event.date}" data-event-end-date="${event.jobId && event.end < event.start ? shiftDate(event.date, 1) : event.endDate}"
     data-event-start="${event.start}" data-event-end="${event.end}" data-event-all-day="${event.allDay}"
-    ${segment && end - start < 30 ? 'data-compact' : ''} style="--event-color:${event.color};${position}"
+    ${segment && end - start < 30 ? 'data-compact' : ''} ${segment && end - start >= 30 && end - start < 45 ? 'data-short' : ''}
+    ${overlap ? 'data-overlap' : ''} style="--event-color:${event.color};${position}"
     title="${esc([event.title, subtitle].filter(Boolean).join(' · '))}">
     <strong>${esc(event.title)}</strong>${subtitle ? `<small>${subtitle}</small>` : ''}
     ${resize ? `<span class="life-time-resize" data-time-resize data-start="${start}" data-end="${end}" data-minimum-end="${minimumEnd}" aria-hidden="true"></span>` : ''}</button>`;
@@ -145,6 +156,7 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     const { chip, start, timeLabel } = selection;
     chip.style.setProperty('--duration', end - start);
     chip.toggleAttribute('data-compact', end - start < 30);
+    chip.toggleAttribute('data-short', end - start >= 30 && end - start < 45);
     timeLabel.textContent = `${time(start)} – ${time(end)}`;
   }
 

@@ -367,6 +367,7 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums;
 }
 .life-time-column {
+  --event-gutter: 14px;
   position: relative; border-inline-start: 1px solid var(--border); user-select: none;
 }
 .life-time-slot {
@@ -383,19 +384,25 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   background: color-mix(in srgb, var(--event-color) 26%, var(--surface));
 }
 .life-time-event:hover, .life-time-event:focus-visible {
-  z-index: 1; background: color-mix(in srgb, var(--event-color) 42%, var(--surface));
+  background: color-mix(in srgb, var(--event-color) 42%, var(--surface));
 }
-.life-time-event strong, .life-time-event small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.life-time-event small { font-size: 10px; font-variant-numeric: tabular-nums; }
+.life-time-event strong, .life-time-event small { flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 14px; }
+.life-time-event small { font-size: 10px; line-height: 12px; font-variant-numeric: tabular-nums; }
+.life-time-event[data-short] { padding-block: 1px; gap: 0; }
+.life-time-event[data-short] strong { line-height: 12px; }
+.life-time-event[data-short] small { line-height: 10px; }
 .life-time-event[data-compact], .life-time-preview { padding-block: 0; line-height: 12px; }
+.life-time-event[data-compact] strong, .life-time-event[data-compact] small { line-height: 12px; }
 .life-time-event[data-compact] small { display: none; }
 .life-time-column > :is(.life-time-event, .life-time-preview) {
   position: absolute; top: calc(var(--start) * var(--hour) / 60);
   height: max(12px, calc(var(--duration) * var(--hour) / 60 - 1px));
 }
 .life-time-column > .life-time-event {
-  left: calc(var(--lane) * 100% / var(--lanes) + 2px); width: calc(100% / var(--lanes) - 4px);
+  --stack-inset: min(calc(var(--depth) * 14px), calc(34% * var(--depth) / max(1, var(--stack-depth))));
+  left: calc(2px + var(--stack-inset)); right: var(--event-gutter); width: auto; z-index: var(--layer);
 }
+.life-time-event[data-overlap] { box-shadow: 0 1px 4px #0003; border-top: 1px solid color-mix(in srgb, var(--event-color) 50%, var(--surface)); }
 .life-time-resize {
   position: absolute; inset-inline: 0; bottom: 0; height: 9px;
   display: grid; place-items: center; cursor: ns-resize;
@@ -405,18 +412,19 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   background: currentColor; opacity: .35;
 }
 .life-time-resize:hover::after, .life-time-event[data-resizing] .life-time-resize::after { opacity: .8; }
-.life-time-event[data-compact] .life-time-resize { height: 5px; }
-.life-time-event[data-resizing] { z-index: 1; box-shadow: inset 0 0 0 1px var(--event-color); }
+.life-time-event:is([data-compact], [data-short]) .life-time-resize { height: 5px; }
+.life-time-event[data-compact]:not(:hover):not(:focus-visible) .life-time-resize::after { opacity: 0; }
+.life-time-column > .life-time-event[data-resizing] { z-index: 10000; box-shadow: inset 0 0 0 1px var(--event-color); }
 .life-time-event[data-resizing][data-compact] strong { display: none; }
 .life-time-event[data-resizing][data-compact] small { display: block; }
 .life-time-resizing, .life-time-resizing :is(.life-time-slot, .life-time-event) { cursor: ns-resize; }
 .life-time-preview {
-  inset-inline: 2px; z-index: 1; pointer-events: none; border: 1px solid var(--accent);
+  inset-inline: 2px var(--event-gutter, 2px); z-index: 10000; pointer-events: none; border: 1px solid var(--accent);
   background: var(--accent-soft); color: var(--text); font-weight: 600;
 }
 .life-time-now {
   position: absolute; inset-inline: 0; top: calc(var(--minute) * var(--hour) / 60);
-  z-index: 2; height: 2px; background: var(--danger); pointer-events: none;
+  z-index: 10001; height: 2px; background: var(--danger); pointer-events: none;
 }
 .life-time-now::before {
   content: ''; position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
