@@ -546,8 +546,7 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   .life-shifts :is(th, td) { padding-inline: 9px; }
 }
 
-/* 1.2.1: legible event colors, quarter-hour guides and move feedback. */
-.life-time-slot{background-image:linear-gradient(to bottom,transparent calc(100% - 1px),color-mix(in srgb,var(--border) 55%,transparent) 0);background-size:100% 25%}
+/* 1.2.1: legible event colors and move feedback; grid lines stay hourly. */
 .life-time-column>.life-time-event{cursor:grab}
 .life-time-event[data-moving]{opacity:.35}
 .life-time-moving,.life-time-moving .life-time-event{cursor:grabbing}

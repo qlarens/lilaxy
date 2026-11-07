@@ -16,6 +16,8 @@ export function mountColorMenu(root, editor, t, isSource) {
     event.preventDefault(); event.stopPropagation();
     const selection = editor.state.selection;
     range = { from: selection.from, to: selection.to };
+    // Keep the opening animation consumed for the rest of this editing session.
+    root.classList.add('md-palette-used');
     menu.hidden = false;
     const bounds = editor.view.coordsAtPos(selection.from);
     for (const button of menu.querySelectorAll('[data-mark]')) {
@@ -51,6 +53,7 @@ export function mountColorMenu(root, editor, t, isSource) {
   });
   return { close, destroy() {
     close(); menu.remove();
+    if (!root.open) root.classList.remove('md-palette-used');
     editor.view.dom.removeEventListener('contextmenu', open);
     editor.view.dom.removeEventListener('keydown', keyboard);
     root.removeEventListener('pointerdown', outside);
