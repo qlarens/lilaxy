@@ -165,6 +165,7 @@ export function validateState(s) {
   const projectIds=new Set();
   for(const p of s.projects) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
+    if(p.pinned!==undefined && typeof p.pinned!=='boolean') return false;
     const boardIds=new Set();
     if(p.boards!==undefined){
       if(!Array.isArray(p.boards)||!p.boards.length)return false;

@@ -5,6 +5,7 @@ import Image from '@tiptap/extension-image';
 import {safeMarkdownURL,cleanMarkdownDocument,formatMarkdown} from '../dist/markdown-tools.js';
 import {coloredTextContent,parseColoredText,serializeColoredText} from '../dist/text-colors.js';
 import {colorMarks} from './color-marks.js';
+import {mountColorMenu} from './color-menu.js';
 
 const plainKit=StarterKit.configure({
   blockquote:false,bold:false,bulletList:false,code:false,codeBlock:false,heading:false,horizontalRule:false,
@@ -16,9 +17,6 @@ const SafeImage=Image.extend({
 export function mountMarkdownEditor(root,field,t){
   const source=field.querySelector('textarea'),surface=field.querySelector('.md-visual'),toolbar=field.querySelector('.md-toolbar'),block=field.querySelector('[data-md-block]'),panel=field.querySelector('.md-link-panel'),url=field.querySelector('[data-md-url]'),label=field.querySelector('[data-md-label]'),error=field.nextElementSibling;
   const form=field.closest('form'),plain=field.classList.contains('md-plain'),limit=source.maxLength,required=source.required;
-  const colors=[...toolbar.querySelectorAll('[data-md-color]')];
-  const clearColors=[...toolbar.querySelectorAll('[data-md-clear]')];
-  const paintColors=[...toolbar.querySelectorAll('[data-md-paint]')];
   let sourceMode=false,insertKind='link',range=null,refresh=()=>{};
   const editor=new Editor({
     element:surface,extensions:[...(plain?[plainKit]:[StarterKit.configure({heading:{levels:[1,2,3]},underline:false,link:{openOnClick:false,isAllowedUri:value=>safeMarkdownURL(value)}}),SafeImage.configure({allowBase64:false}),Markdown.configure({markedOptions:{gfm:true,breaks:true}})]),...colorMarks],content:'',
@@ -38,6 +36,7 @@ export function mountMarkdownEditor(root,field,t){
     onUpdate:({editor:active})=>{source.value=plain?serializeColoredText(active.getJSON()):active.getMarkdown();refresh();},onSelectionUpdate:()=>refresh()
   });
   editor.commands.setContent(plain?parseColoredText(source.value):cleanMarkdownDocument(editor.markdown.parse(source.value)),{emitUpdate:false});
+  const colorMenu=mountColorMenu(root,editor,t,()=>sourceMode);
   const closePanel=()=>{panel.hidden=true;url.disabled=true;label.disabled=true;url.setCustomValidity('');};
   const update=()=>{
     field.querySelector('[data-md-count]').textContent=source.value.length>limit*.9?`${source.value.length}/${limit}`:'';
@@ -48,31 +47,15 @@ export function mountMarkdownEditor(root,field,t){
       const key=button.dataset.md;button.setAttribute('aria-pressed',String(key==='source'?sourceMode:!sourceMode&&editor.isActive(key)));
     }
     if(block&&!sourceMode)block.value=editor.isActive('heading')?`h${editor.getAttributes('heading').level}`:'paragraph';
-    for(const input of colors){
-      input.disabled=sourceMode;
-      const color=editor.getAttributes(input.dataset.mdColor).color;
-      if(color)input.value=color;
-    }
-    for(const button of [...clearColors,...paintColors])button.disabled=sourceMode;
   };
   refresh=update;
   const switchMode=showSource=>{
-    closePanel();sourceMode=showSource;source.hidden=!sourceMode;surface.hidden=sourceMode;
+    colorMenu.close();closePanel();sourceMode=showSource;source.hidden=!sourceMode;surface.hidden=sourceMode;
     field.previousElementSibling.htmlFor=sourceMode?source.id:editor.view.dom.id;
     if(!sourceMode)editor.commands.setContent(cleanMarkdownDocument(editor.markdown.parse(source.value)),{emitUpdate:false});
     field.querySelector('[data-md-mode]').textContent=t(sourceMode?'mdSourceMode':'mdVisualMode');
     (sourceMode?source:editor.view.dom).focus();update();
   };
-  const paint=input=>{
-    editor.chain().focus().setMark(input.dataset.mdColor,{color:input.value}).run();
-    update();
-  };
-  for(const input of colors)input.addEventListener('change',()=>paint(input));
-  for(const button of paintColors)button.addEventListener('click',()=>paint(colors.find(input=>input.dataset.mdColor===button.dataset.mdPaint)));
-  for(const button of clearColors)button.addEventListener('click',()=>{
-    editor.chain().focus().unsetMark(button.dataset.mdClear).run();
-    update();
-  });
   const formatSource=command=>{
     const next=formatMarkdown(source.value,source.selectionStart,source.selectionEnd,command,t('mdText'));
     source.value=next.value;source.focus();source.setSelectionRange(next.start,next.end);update();
@@ -130,7 +113,7 @@ export function mountMarkdownEditor(root,field,t){
   form.addEventListener('submit',validate,true);
   const dispose=()=>{
     if(root.open&&field.isConnected)return;
-    editor.destroy();
+    colorMenu.destroy();editor.destroy();
     root.removeEventListener('close',dispose);
     form.removeEventListener('submit',validate,true);
   };

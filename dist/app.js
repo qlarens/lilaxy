@@ -1,3 +1,5 @@
+import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
+import { mountProjectDrag } from './project-interactions.js';
 import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
 import { loadReleaseLayout,saveReleaseLayout,mountReleaseDrag } from './release-interactions.js';
 import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,regenerateReleaseReport,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
@@ -14,7 +16,7 @@ import { mountCanvas } from './canvas.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const loaded=loadState(localStorage);
-let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup,boardTabCleanup;
+let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup,boardTabCleanup,projectDragCleanup;
 const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
 ui.mode=loadWorkspaceMode(localStorage);
 ui.projectView='canvas';
@@ -59,6 +61,7 @@ function syncSidebar(){
 }
 matchMedia('(max-width:760px)').addEventListener('change',()=>{ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();});
 function renderView(){
+  projectDragCleanup?.();projectDragCleanup=null;
   releaseDragCleanup?.();releaseDragCleanup=null;
   boardTabCleanup?.();boardTabCleanup=null;
   canvasApi.destroy?.();const p=project(),view=document.querySelector('#view');
@@ -68,8 +71,20 @@ function renderView(){
     canvasApi=mountCanvas({project:p,ui,onSave:()=>{p.updatedAt=new Date().toISOString();persist();},onSelect:selectNode,onEdit:editNode,onConnect:connectNode,onRemoveEdge:id=>{mutate(()=>p.edges=p.edges.filter(e=>e.id!==id));toast(t('deleted'),true);}});
     filterCanvas();
   }else canvasApi={};
+  const projectsGrid=view.querySelector('.projects-grid');
+  if(projectsGrid)projectDragCleanup=mountProjectDrag(projectsGrid,reorderProject);
   if(ui.view==='tasks')bindBoard();
   if(ui.view==='versions')releaseDragCleanup=mountReleaseDrag(view.querySelector('.release-grid'),{onMove:reorderVersion});
+}
+function reorderProject(id,beforeId){
+ const next=structuredClone(state);if(!moveProject(next,id,beforeId))return;
+ mutate(()=>{state.projects=next.projects;});
+ document.querySelector(`[data-project-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+}
+function projectMenu(id,target){
+ const p=state.projects.find(p=>p.id===id);if(!p)return;
+ const group=orderedProjects(state).filter(item=>!!item.pinned===!!p.pinned),index=group.indexOf(p),extra=`data-id="${esc(id)}"`;
+ popover(`${menuItem('edit-project','folder',t('editProject'),'',extra)}${menuItem('pin-project','pushpin',t(p.pinned?'unpinProject':'pinProject'),'',extra)}<div class="menu-divider"></div>${menuItem('move-project','grip',t('moveProjectEarlier'),'',`${extra} data-before="${esc(group[index-1]?.id||'')}" ${index===0?'disabled':''}`)}${menuItem('move-project','grip',t('moveProjectLater'),'',`${extra} data-before="${esc(group[index+2]?.id||'')}" ${index===group.length-1?'disabled':''}`)}`,target);
 }
 function selectNode(id){ui.selected=id;document.querySelectorAll('.canvas-card').forEach(el=>el.classList.toggle('selected',el.dataset.id===id));canvasApi.drawEdges?.();}
 function connectNode(id){if(!ui.connectFrom){ui.connectFrom=id;selectNode(id);return;}if(ui.connectFrom===id){ui.connectFrom=null;return;}const from=ui.connectFrom;ui.connectFrom=null;
@@ -285,11 +300,14 @@ document.addEventListener('click',e=>{
   case 'theme-menu':popover(`<div class="menu-caption">${t('theme')}</div>${['light','dark','system'].map((th,i)=>menuItem('theme',['sun','moon','monitor'][i],t(th),state.theme===th?'✓':'',`data-value="${th}" aria-pressed="${state.theme===th}"`)).join('')}`,target);break;
   case 'language-menu':popover(`<div class="menu-caption">${t('language')}</div>${[['ru','Русский'],['uk','Українська'],['en','English']].map(([lang,label])=>menuItem('language','globe',label,state.lang===lang?'✓':'',`data-value="${lang}" lang="${lang}" role="menuitemradio" aria-checked="${state.lang===lang}"`)).join('')}`,target);break;
   case 'switch-project':switchProject(id);break;
-  case 'projects-menu':popover(`<div class="menu-caption">${t('selectProject')}</div>${state.projects.map(p=>menuItem('switch-project','folder',p.name,'',`data-id="${esc(p.id)}"`)).join('')}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,target);break;
+  case 'projects-menu':popover(`<div class="menu-caption">${t('selectProject')}</div>${orderedProjects(state).map(p=>menuItem('switch-project','folder',p.name,'',`data-id="${esc(p.id)}"`)).join('')}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,target);break;
   case 'language':{const compact=compactPreference;state.lang=target.dataset.value;persist();render();if(compact)document.querySelector('.compact-preferences [data-action="language-menu"]').focus();break;}
   case 'theme':{const compact=compactPreference;state.theme=target.dataset.value;persist();render();if(compact)document.querySelector('.compact-preferences [data-action="theme-menu"]').focus();break;}
   case 'edit-node':editNode(id);break;
   case 'new-project':editProject();break;
+  case 'project-menu':projectMenu(id,target);break;
+  case 'move-project':reorderProject(id,target.dataset.before||null);break;
+  case 'pin-project':{const p=state.projects.find(p=>p.id===id);if(!p)break;mutate(()=>setProjectPinned(state,id,!p.pinned));document.querySelector(`[data-project-id="${CSS.escape(id)}"] [data-action="pin-project"]`)?.focus({preventScroll:true});break;}
   case 'edit-project':editProject(id);break;
   case 'delete-project':if(state.projects.length===1){toast(t('lastProject'));break;}confirmAction(t('deleteProject'),t('deleteProjectConfirm'),()=>{mutate(()=>{state.projects=state.projects.filter(p=>p.id!==id);state.activeProject=state.projects[0].id;ui.camera.initialized=false;});toast(t('deleted'),true);});break;
   case 'delete-node':confirmAction(t('delete'),t('deleteConfirm'),()=>{mutate(()=>{project().nodes=project().nodes.filter(n=>n.id!==id);project().edges=project().edges.filter(e=>e.from!==id&&e.to!==id);ui.selected=null;});toast(t('deleted'),true);});break;

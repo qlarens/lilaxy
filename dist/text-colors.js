@@ -1,4 +1,5 @@
 import { esc } from './model.js';
+import { displayTextColor } from './color-palette.js';
 
 export const colorStyles = { textColor: 'color', textHighlight: 'background-color' };
 export const safeTextColor = value => /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
@@ -32,7 +33,10 @@ function styled(text, colors) {
 }
 
 export function renderColoredText(value = '') {
-  return runs(value).map(run => run.textColor || run.textHighlight ? styled(run.text, run) : esc(run.text)).join('');
+  return runs(value).map(run => {
+    const style = Object.entries(colorStyles).filter(([name]) => run[name]).map(([name, property]) => `${property}:${displayTextColor(run[name], name)};`).join('');
+    return style ? `<span style="${style}">${esc(run.text)}</span>` : esc(run.text);
+  }).join('');
 }
 
 export const coloredTextContent = (value = '') => runs(value).map(run => run.text).join('');

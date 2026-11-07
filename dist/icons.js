@@ -4,6 +4,7 @@ const paths = {
   heart:'<path d="M20.6 5.4a5.2 5.2 0 0 0-7.4 0L12 6.6l-1.2-1.2a5.2 5.2 0 0 0-7.4 7.4l1.2 1.2L12 21l7.4-7 1.2-1.2a5.2 5.2 0 0 0 0-7.4Z"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
   sliders:'<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  pushpin:'<path d="m16 3 5 5-4 1-3 5-1 4-3-3-6 6 6-6-3-3 4-1 5-3Z"/>',
   pin:'<path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
   weatherCloud:'<path d="M7 18h11a4 4 0 1 0-1.4-7.8 6 6 0 0 0-11.5 1.3A3.4 3.4 0 0 0 7 18Z"/>',
   weatherRain:'<path d="M6 15h12a4 4 0 1 0-1.4-7.8A6 6 0 0 0 5.1 8.5 3.4 3.4 0 0 0 6 15Zm2 3-1 3m6-3-1 3m6-3-1 3"/>',

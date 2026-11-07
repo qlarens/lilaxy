@@ -13,10 +13,12 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
   const data = () => state().personal ?? emptyPersonal();
   const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
   const weather = mountWeather(t);
-  let stopCalendarClock;
+  let stopCalendarClock, stopCalendarGrid;
 
   function render(container, view) {
     stopCalendarClock?.();
+    stopCalendarGrid?.();
+    stopCalendarGrid = undefined;
     stopCalendarClock = undefined;
     const personal = data();
     const lang = state().lang;
@@ -28,9 +30,9 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       container.innerHTML = calendarView(calendarEvents(personal), ui.calendarDate, ui.calendarMode, lang, t);
       const grid = container.querySelector('[data-calendar-scroll]');
       if (grid) {
-        mountCalendarGrid(grid, (slot, range) => {
+        stopCalendarGrid = mountCalendarGrid(grid, (slot, range) => {
           editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
-        }, position, resizeCalendarEvent);
+        }, position, resizeCalendarEvent, moveCalendarEvent);
         stopCalendarClock = mountCalendarClock(grid);
       }
     } else {
@@ -38,6 +40,21 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       container.innerHTML = dayView(personal, dashboard ? today() : ui.plansDate, lang, t, dashboard);
       if (dashboard) weather(container.querySelector('[data-weather]'), personal.city);
     }
+  }
+
+  function moveCalendarEvent(chip, timing) {
+    if (chip.dataset.job) {
+      const job = data().jobs.find(item => item.id === chip.dataset.job);
+      const shift = job?.shifts.find(item => item.id === chip.dataset.id);
+      const fields = { date: timing.date, start: timing.start, end: timing.end };
+      if (!shift || !validShift({ ...shift, ...fields }) || Object.keys(fields).every(key => shift[key] === fields[key])) return;
+      mutate(() => Object.assign(shift, fields));
+    } else {
+      const event = data().events.find(item => item.id === chip.dataset.id);
+      if (!event || !validEvent({ ...event, ...timing }) || Object.keys(timing).every(key => event[key] === timing[key])) return;
+      mutate(() => Object.assign(event, timing));
+    }
+    redrawAt(chip);
   }
 
   function resizeCalendarEvent(chip, timing) {

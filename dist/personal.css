@@ -545,3 +545,14 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   .life-metrics > div:last-child { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
   .life-shifts :is(th, td) { padding-inline: 9px; }
 }
+
+/* 1.2.1: legible event colors, quarter-hour guides and move feedback. */
+.life-time-slot{background-image:linear-gradient(to bottom,transparent calc(100% - 1px),color-mix(in srgb,var(--border) 55%,transparent) 0);background-size:100% 25%}
+.life-time-column>.life-time-event{cursor:grab}
+.life-time-event[data-moving]{opacity:.35}
+.life-time-moving,.life-time-moving .life-time-event{cursor:grabbing}
+.life-time-all>.life-time-preview{min-height:22px}
+:root:not([data-theme=dark]) .life-calendar{--muted:#5c6075;--border:#cfd3df;--accent:#6943ce}
+:root:not([data-theme=dark]) .life-time-event{color:#242537;border-inline-start-color:color-mix(in srgb,var(--event-color) 65%,#242537);background:color-mix(in srgb,var(--event-color) 24%,#fff)}
+:root:not([data-theme=dark]) .life-time-event:hover{background:color-mix(in srgb,var(--event-color) 34%,#fff)}
+.life-time-event small{color:inherit;opacity:.9}

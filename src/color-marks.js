@@ -1,5 +1,6 @@
 import { Mark } from '@tiptap/core';
 import { colorStyles, safeTextColor } from '../dist/text-colors.js';
+import { displayTextColor } from '../dist/color-palette.js';
 
 export const colorMarks = Object.entries(colorStyles).map(([name, property]) => {
   const tag = name === 'textColor' ? 'span' : 'mark';
@@ -10,13 +11,13 @@ export const colorMarks = Object.entries(colorStyles).map(([name, property]) => 
     parseHTML: () => [{
       tag: `${tag}[style]`,
       getAttrs: element => {
-        const color = safeTextColor(element.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*(#[0-9a-f]{6})\\s*(?:;|$)`, 'i'))?.[1]);
+        const color = safeTextColor(element.getAttribute('data-text-color')) || safeTextColor(element.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*(#[0-9a-f]{6})\\s*(?:;|$)`, 'i'))?.[1]);
         return color ? { color } : false;
       }
     }],
     renderHTML: ({ mark }) => {
       const color = safeTextColor(mark.attrs.color);
-      return color ? [tag, { style: `${property}:${color}` }, 0] : ['span', 0];
+      return color ? [tag, { style: `${property}:${displayTextColor(color, name)}`, 'data-text-color': color }, 0] : ['span', 0];
     },
     markdownTokenizer: {
       name, level: 'inline',

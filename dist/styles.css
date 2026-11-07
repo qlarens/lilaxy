@@ -272,12 +272,7 @@ dialog:has(.md-field){width:680px}
 .dialog-body .md-link-panel input{flex:1;min-width:130px;width:0;padding:7px 9px;font-size:11px}
 .md-link-panel>div{display:flex;align-items:center;gap:12px}
 .md-link-panel .text-button{font-size:11px}
-.md-color-control{display:inline-flex;align-items:center;gap:2px;padding-inline-start:2px;border:1px solid var(--border);border-radius:5px}
-.md-apply-color{padding:5px 4px;font-size:10px;color:var(--muted)}
-.md-apply-color:hover{color:var(--accent-strong);background:var(--accent-faint)}
 .dialog-body .md-color-control input[type=color]{width:22px;height:22px;padding:2px;border:0;border-radius:3px}
-.md-toolbar .md-color-control .md-tool{width:22px;height:24px}
-.md-color-control .md-tool .icon{width:12px;height:12px}
 .md-visual mark{color:inherit}
 .md-plain .md-visual .tiptap,.dialog-body .md-plain textarea.md-source{min-height:90px;white-space:pre-wrap}
 .md-plain .md-visual p{margin:0}
@@ -408,3 +403,32 @@ dialog:has(.md-field){width:680px}
 .dialog-body .release-date-unknown{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:11px}
 .dialog-body .release-date-unknown input{appearance:auto;width:16px;height:16px;min-width:16px;margin:0;padding:0;accent-color:var(--accent)}
 .release-date-fields input:disabled{opacity:.45}
+
+/* 1.2.1: movable projects and the contextual text palette. */
+:root{--md-ink-rose:#94334f;--md-fill-rose:#fcecf1;--md-ink-amber:#80520f;--md-fill-amber:#fcf2dc;--md-ink-green:#236346;--md-fill-green:#eaf5ee;--md-ink-teal:#19636c;--md-fill-teal:#e8f5f6;--md-ink-blue:#315d9c;--md-fill-blue:#edf3fc;--md-ink-violet:#67449b;--md-fill-violet:#f3edfc;--md-ink-gray:#545b6a;--md-fill-gray:#f0f1f4}
+:root[data-theme=dark]{--md-ink-rose:#ffb3c7;--md-fill-rose:#35232c;--md-ink-amber:#f6d493;--md-fill-amber:#332c21;--md-ink-green:#9ee3bd;--md-fill-green:#213029;--md-ink-teal:#9ddce5;--md-fill-teal:#203036;--md-ink-blue:#b1d0ff;--md-fill-blue:#242c3b;--md-ink-violet:#d5bdff;--md-fill-violet:#2d263b;--md-ink-gray:#d0d4df;--md-fill-gray:#2c2d34}
+
+.project-overview-card{position:relative;cursor:grab}
+.project-overview-card:active{cursor:grabbing}
+.project-overview-card.is-pinned{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.project-cover>.project-pin{right:48px;top:13px;color:var(--muted);background:var(--surface);border:1px solid var(--border);opacity:0;transition:opacity .15s}
+.project-cover>.project-pin.active{opacity:1;color:var(--accent-strong);background:var(--accent-soft)}
+.project-overview-card:hover .project-pin,.project-overview-card:focus-within .project-pin{opacity:1}
+.project-order-grip{position:absolute;top:18px;left:16px;color:var(--muted);opacity:.6}
+.project-order-grip .icon{width:17px;height:17px}
+.project-overview-card.being-dragged{opacity:.4}
+.project-drop-before::before,.project-drop-after::after{content:'';position:absolute;inset-block:4px;width:3px;background:var(--accent);border-radius:2px;z-index:2}
+.project-drop-before::before{left:-9px}.project-drop-after::after{right:-9px}
+.md-plain .md-toolbar{display:none}
+.md-color-menu{position:fixed;z-index:10;width:276px;max-width:calc(100vw - 16px);padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 30px #0002}
+.md-color-menu[hidden]{display:none}
+dialog:has(.md-color-menu:not([hidden])){animation:none}
+.md-palette-section+ .md-palette-section{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.md-palette-section>span{display:block;color:var(--muted);font-size:10px;margin-bottom:8px}
+.md-palette-row{display:flex;gap:4px;justify-content:space-between}
+.md-swatch{width:27px;height:27px;padding:0;border-radius:6px;font-size:15px;font-weight:650;border:1px solid var(--border);position:relative}
+.md-swatch[data-mark=textColor]{color:var(--swatch);background:var(--bg)}
+.md-swatch[data-mark=textHighlight]{background:var(--swatch)}
+.md-swatch:hover,.md-swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.md-swatch-reset{color:var(--muted);font-size:21px;font-weight:400}
+@media(hover:none){.project-cover>.project-pin{opacity:1}}

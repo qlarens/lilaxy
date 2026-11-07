@@ -120,3 +120,13 @@ Object.assign(en,{"boardReorderHint":"Drag to reorder boards. Keyboard: Alt + �
 Object.assign(ru,{mdTextColor:'Цвет текста',mdHighlightColor:'Выделение',mdApplyColor:'Применить цвет',mdClearColor:'Сбросить цвет',mdFieldTooLong:'Максимум {limit} символов с учётом разметки.'});
 Object.assign(uk,{mdTextColor:'Колір тексту',mdHighlightColor:'Виділення',mdApplyColor:'Застосувати колір',mdClearColor:'Скинути колір',mdFieldTooLong:'Максимум {limit} символів з урахуванням розмітки.'});
 Object.assign(en,{mdTextColor:'Text color',mdHighlightColor:'Highlight',mdApplyColor:'Apply color',mdClearColor:'Clear color',mdFieldTooLong:'Maximum {limit} characters, including formatting.'});
+
+Object.assign(ru,{"pinProject":"Закрепить проект","unpinProject":"Открепить проект","moveProjectEarlier":"Переместить раньше","moveProjectLater":"Переместить дальше","projectReorderHint":"Перетащите проект для изменения порядка. Закреплённые проекты всегда в начале. С клавиатуры: Alt + ← / →.","paletterose":"Розовый","paletteamber":"Янтарный","palettegreen":"Зелёный","paletteteal":"Бирюзовый","paletteblue":"Синий","paletteviolet":"Фиолетовый","palettegray":"Серый"});
+
+Object.assign(uk,{"pinProject":"Закріпити проєкт","unpinProject":"Відкріпити проєкт","moveProjectEarlier":"Перемістити раніше","moveProjectLater":"Перемістити далі","projectReorderHint":"Перетягніть проєкт для зміни порядку. Закріплені проєкти завжди на початку. З клавіатури: Alt + ← / →.","paletterose":"Рожевий","paletteamber":"Бурштиновий","palettegreen":"Зелений","paletteteal":"Бірюзовий","paletteblue":"Синій","paletteviolet":"Фіолетовий","palettegray":"Сірий"});
+
+Object.assign(en,{"pinProject":"Pin project","unpinProject":"Unpin project","moveProjectEarlier":"Move earlier","moveProjectLater":"Move later","projectReorderHint":"Drag to reorder projects. Pinned projects stay first. Keyboard: Alt + ← / →.","paletterose":"Rose","paletteamber":"Amber","palettegreen":"Green","paletteteal":"Teal","paletteblue":"Blue","paletteviolet":"Violet","palettegray":"Gray"});
+
+Object.assign(ru,{calendarDragHint:'Потяните по сетке — длительность; событие — перенос. Шаг 15 минут.'});
+Object.assign(uk,{calendarDragHint:'Потягніть по сітці — тривалість; подію — перенесення. Крок 15 хвилин.'});
+Object.assign(en,{calendarDragHint:'Drag on the grid to select a duration; drag an event to move it. 15-minute steps.'});
