@@ -11,6 +11,21 @@ const hours = (minutes, t) => {
   return `${Math.floor(minutes / 60)} ${t('hourUnit')}${remainder ? ` ${remainder} ${t('minuteUnit')}` : ''}`;
 };
 
+// Native time inputs may use AM/PM from the operating system locale.
+// Explicit hour/minute choices keep the shift editor in 24-hour time everywhere.
+function time24Field(name, value, t) {
+  const [hour, minute] = value.split(':');
+  const choices = (count, selected) => Array.from({ length: count }, (_, index) => {
+    const part = String(index).padStart(2, '0');
+    return `<option value="${part}" ${part === selected ? 'selected' : ''}>${part}</option>`;
+  }).join('');
+  return `<span class="life-time-picker" data-time24="${name}" role="group" aria-label="${t(name)}">
+    <select data-time-hour aria-label="${t(name)} · ${t('hourUnit')}">${choices(24, hour)}</select>
+    <span aria-hidden="true">:</span>
+    <select data-time-minute aria-label="${t(name)} · ${t('minuteUnit')}">${choices(60, minute)}</select>
+    <input type="hidden" name="${name}" value="${value}"></span>`;
+}
+
 export function workView(jobs, job, month, lang, t) {
   const title = `<header class="life-page-head"><div><h1 tabindex="-1">${t('personalWork')}</h1><p>${t('workIntro')}</p></div>
     ${lifeButton('job', 'plus', t('newJob'), '', job ? 'secondary-button' : 'primary-button')}</header>`;
@@ -97,15 +112,21 @@ export function editJob(job, t, editor) {
 
 export function editShift(shift, date, t, editor) {
   const body = `<label>${t('date')}${dateField('date', shift?.date ?? date, 'autofocus')}</label>
-    <div class="life-field-pair"><label>${t('start')}<input type="time" name="start" value="${shift?.start ?? '09:00'}" required></label>
-    <label>${t('end')}<input type="time" name="end" value="${shift?.end ?? '17:00'}" required></label></div>
+    <div class="life-field-pair"><label>${t('start')}${time24Field('start', shift?.start ?? '09:00', t)}</label>
+    <label>${t('end')}${time24Field('end', shift?.end ?? '17:00', t)}</label></div>
     <p class="life-field-hint">${t('shiftTimeHint')}</p>
     <label class="life-check-label"><input type="checkbox" name="lunch" ${shift?.lunch ? 'checked' : ''}>${t('lunch')}</label>`;
   const form = editor(shift ? 'editShift' : 'newShift', body, (data, form) => {
     const entry = { date: data.get('date'), start: data.get('start'), end: data.get('end'), lunch: data.has('lunch') };
     if (validShift(entry)) return entry;
-    form.elements.end.setCustomValidity(t('equalShiftTimes'));
-    form.elements.end.reportValidity();
+    const control = form.querySelector('[data-time24="end"] [data-time-hour]');
+    control.setCustomValidity(t('equalShiftTimes'));
+    control.reportValidity();
   }, shift ? 'delete' : '');
-  form.elements.start.addEventListener('input', () => form.elements.end.setCustomValidity(''));
+  for (const picker of form.querySelectorAll('[data-time24]')) {
+    picker.addEventListener('change', () => {
+      form.elements[picker.dataset.time24].value = `${picker.querySelector('[data-time-hour]').value}:${picker.querySelector('[data-time-minute]').value}`;
+      form.querySelector('[data-time24="end"] [data-time-hour]').setCustomValidity('');
+    });
+  }
 }

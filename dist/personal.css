@@ -519,6 +519,9 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .life-field-pair[hidden] { display: none; }
 .life-field-pair input { min-width: 0; max-width: 100%; }
+.life-time-picker { display: flex; align-items: center; gap: 2px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.dialog-body .life-time-picker select { flex: 1; min-width: 0; width: 0; border: 0; padding: 10px 8px; background: transparent; font-variant-numeric: tabular-nums; }
+.life-time-picker > span { color: var(--muted); }
 .life-field-hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .dialog-body label.life-check-label { flex-direction: row; align-items: center; }
 .life-dialog-delete { margin-inline-end: auto; }
