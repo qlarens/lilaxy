@@ -1,3 +1,4 @@
+import {tourView,mountTour} from './auth-tour.js';
 import { esc,seed,validateState,normalizeBoards } from './model.js';
 import { openDialog } from './dialogs.js';
 import { translate } from './i18n.js';
@@ -21,17 +22,23 @@ async function api(url,method='GET',data){
 }
 async function signIn(){
  return new Promise(resolve=>{
-  let mode='login';
+  let mode=location.pathname==='/register'?'register':'login';
+  const onHistory=()=>{mode=location.pathname==='/register'?'register':'login';draw();};
+  addEventListener('popstate',onHistory);
+  const finish=user=>{removeEventListener('popstate',onHistory);if(location.pathname==='/register')history.replaceState(null,'','/');resolve(user);};
   function draw(values={}){
-   document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><h1>Lilaxy</h1><h2>${text('welcome')}</h2><p>${text('hint')}</p><details class="auth-languages"><summary aria-label="${text('language')}">${lang.toUpperCase()} <span aria-hidden="true">⌄</span></summary><div class="auth-language-list">${[['ru','Русский'],['uk','Українська'],['en','English']].map(([l,name])=>`<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${lang===l}">${name}</button>`).join('')}</div></details><form><label>${text('email')}<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>${text('password')}<input type="password" name="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="12" maxlength="128" required></label><p class="auth-error" role="alert"></p><button class="primary-button" type="submit">${text(mode)}</button></form><button class="auth-switch" type="button">${text(mode==='login'?'register':'login')}</button></section></main>`;
+   document.querySelector('#app').innerHTML=`<main class="auth-page ${mode==='register'?'auth-page-register':''}"><div class="auth-layout ${mode==='register'?'auth-register-layout':''}"><section class="auth-card"><a class="auth-brand" href="/">Lilaxy</a><h1 class="auth-title">${text(mode==='register'?'register':'welcome')}</h1><p>${text('hint')}</p><details class="auth-languages"><summary aria-label="${text('language')}">${lang==='uk'?'UA':lang.toUpperCase()}</summary><div class="auth-language-list">${[['ru','Русский'],['uk','Українська'],['en','English']].map(([l,name])=>`<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${lang===l}">${name}</button>`).join('')}</div></details><form><label>${text('email')}<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>${text('password')}<input type="password" name="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="12" maxlength="128" required></label><p class="auth-error" role="alert"></p><button class="primary-button" type="submit">${text(mode)}</button></form><a class="auth-switch" href="${mode==='login'?'/register':'/'}">${text(mode==='login'?'register':'login')}</a></section>${mode==='register'?tourView(lang):''}</div></main>`;
    document.querySelectorAll('[data-lang]').forEach(el=>el.onclick=()=>{const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));lang=el.dataset.lang;try{localStorage.setItem('lilaxy.auth.lang',lang);}catch{}draw(values);});
    for(const [name,value] of Object.entries(values))document.querySelector('.auth-card [name="'+name+'"]').value=value;
    document.documentElement.lang=lang;
    document.querySelector('.auth-languages').addEventListener('keydown',event=>{if(event.key==='Escape')event.currentTarget.open=false;});
-   document.querySelector('.auth-switch').onclick=()=>{mode=mode==='login'?'register':'login';draw();};
+   document.querySelector('.auth-switch').onclick=event=>{event.preventDefault();const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));mode=mode==='login'?'register':'login';history.pushState(null,'',mode==='register'?'/register':'/');draw(values);document.querySelector('.auth-title').focus();};
+   if(mode==='register')mountTour(document.querySelector('.auth-tour'),lang);
+   document.querySelector('.auth-title').tabIndex=-1;
+   document.title=mode==='register'?text('register')+' — Lilaxy':'Lilaxy — '+text('welcome');
    document.querySelector('.auth-card form').onsubmit=async event=>{
     event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type=submit]');button.disabled=true;
-    try{const data=new FormData(form);const {user}=await api('auth/'+mode,'POST',{email:data.get('email'),password:data.get('password')});resolve(user);}
+    try{const data=new FormData(form);const {user}=await api('auth/'+mode,'POST',{email:data.get('email'),password:data.get('password')});finish(user);}
     catch(error){form.querySelector('.auth-error').textContent=text(error.message);}finally{button.disabled=false;}
    };
   }draw();
