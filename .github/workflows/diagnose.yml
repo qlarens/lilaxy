@@ -1,0 +1,56 @@
+name: Diagnose published site
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare release, application and web server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=yes "lilaxy-deploy@$DEPLOY_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          printf '\nCurrent release: '
+          readlink -f /srv/lilaxy/current
+          systemctl show lilaxy --property=WorkingDirectory,ExecStart,MainPID
+          printf '\nRelease account module: '
+          sha256sum /srv/lilaxy/current/dist/account.js
+          inspect() {
+            label="$1"
+            shift
+            printf '\nChecking %s\n' "$label"
+            body=$(mktemp)
+            if curl --silent --show-error --max-time 20 --dump-header - "$@" -o "$body"; then
+              sha256sum "$body"
+              if grep -q 'accountSettings' "$body"; then
+                echo 'Account settings: present'
+              else
+                echo 'Account settings: absent'
+              fi
+              if grep -q 'auth-language-list' "$body"; then
+                echo 'New language menu: present'
+              else
+                echo 'New language menu: absent'
+              fi
+            fi
+            rm -f -- "$body"
+          }
+          inspect application http://127.0.0.1:4173/account.js
+          inspect nginx --resolve lilaxy.com:443:127.0.0.1 https://lilaxy.com/account.js
+          inspect public https://lilaxy.com/account.js
+          printf '\nLilaxy nginx configuration\n'
+          for config in /etc/nginx/sites-enabled/lilaxy /etc/nginx/sites-enabled/lilaxy.conf; do
+            if test -r "$config"; then
+              grep -E 'server_name|proxy_pass|root |alias |try_files|location |expires|Cache-Control' "$config" || true
+            fi
+          done
+          REMOTE
