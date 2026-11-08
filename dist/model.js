@@ -30,6 +30,17 @@ export function updateBoard(project,id,name,icon,color) {
   if(!board||typeof name!=='string'||!name.trim()||name.trim().length>200||!boardIcons.includes(icon)||!boardColors.includes(color))return false;
   Object.assign(board,{name:name.trim(),icon,color});return true;
 }
+export function deleteBoard(project,id,lang='ru'){
+  if(!project.boards.some(board=>board.id===id))return false;
+  const columns=new Set(boardColumns(project,id).map(column=>column.id));
+  project.boards=project.boards.filter(board=>board.id!==id);
+  project.columns=project.columns.filter(column=>!columns.has(column.id));
+  for(const node of project.nodes.filter(node=>node.type==='tasks'))node.items=node.items.filter(item=>!columns.has(item.columnId));
+  for(const release of project.releases||[])if(release.scopeBoardId===id)release.scopeBoardId='';
+  if(!project.boards.length)addBoard(project,defaultBoardNames[lang]||defaultBoardNames.ru,'',boardColors[0],lang);
+  if(project.activeBoard===id)project.activeBoard=project.boards[0].id;
+  return true;
+}
 export function moveBoard(project,boardId,beforeId=null){
   const from=project.boards.findIndex(board=>board.id===boardId);
   if(from<0||boardId===beforeId||beforeId!==null&&!project.boards.some(board=>board.id===beforeId)||(project.boards[from+1]?.id??null)===beforeId)return false;

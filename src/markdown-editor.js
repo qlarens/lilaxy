@@ -40,6 +40,7 @@ export function mountMarkdownEditor(root,field,t){
   const closePanel=()=>{panel.hidden=true;url.disabled=true;label.disabled=true;url.setCustomValidity('');};
   const update=()=>{
     field.querySelector('[data-md-count]').textContent=source.value.length>limit*.9?`${source.value.length}/${limit}`:'';
+    editor.view.dom.classList.toggle('is-editor-empty',editor.isEmpty);
     const empty=required&&!coloredTextContent(source.value).trim();
     error.hidden=source.value.length<=limit&&(!empty||error.hidden);
     error.textContent=empty?t('requiredText'):t('mdFieldTooLong').replace('{limit}',limit);

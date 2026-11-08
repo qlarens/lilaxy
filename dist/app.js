@@ -11,7 +11,7 @@ import { loadSidebarPreference,saveSidebarPreference,loadWorkspaceMode,saveWorks
 import { personalWorkspace } from './personal.js';
 import { emptyPersonal,today } from './personal-model.js';
 import { translate } from './i18n.js';
-import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,moveBoard,setTaskCompleted } from './model.js';
+import { uid,esc,safeUrl,loadState,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,deleteBoard,moveBoard,setTaskCompleted } from './model.js';
 import { icon } from './icons.js';
 import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
@@ -139,7 +139,7 @@ function editProject(id){const current=state.projects.find(p=>p.id===id),p=curre
 }
 function editBoard(id){
   const current=project().boards.find(b=>b.id===id),board=current||{name:'',icon:'',color:boardColors[0]};
-  openDialog({title:t(current?'editBoard':'newBoard'),body:boardFields(board,t),t,onSubmit:form=>{
+  openDialog({title:t(current?'editBoard':'newBoard'),body:boardFields(board,t),footer:current?`<button type="button" class="danger-text" data-action="delete-board" data-id="${esc(id)}">${icon('trash')}${t('deleteBoard')}</button><div><button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${t('save')}</button></div>`:'',t,onSubmit:form=>{
     const name=form.get('name').trim();if(!name){const input=dialog().querySelector('[name="name"]');input.setCustomValidity(t('nameRequired'));input.reportValidity();return;}
     closeDialog();mutate(()=>{if(current)updateBoard(project(),id,name,form.get('icon'),form.get('color'));else addBoard(project(),name,form.get('icon'),form.get('color'),state.lang);});
     document.querySelector('.board-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});toast(t('saved'),true);
@@ -147,6 +147,12 @@ function editBoard(id){
   const form=dialog().querySelector('form'),preview=dialog().querySelector('.board-preview');
   const update=()=>{const values=new FormData(form),color=values.get('color');preview.innerHTML=`${boardMark({icon:values.get('icon'),color})}<span>${esc(values.get('name').trim()||t('newBoard'))}</span>`;if(boardColors.includes(color))dialog().querySelector('.board-icon-choices').style.color=color;};
   form.addEventListener('input',update);form.addEventListener('change',update);update();
+}
+function removeBoard(id){
+  const board=project().boards.find(board=>board.id===id);if(!board)return;
+  openDialog({title:t('deleteBoard'),subtitle:board.name,body:`<p class="confirm-copy">${t('deleteBoardConfirm')}</p>`,footer:`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="danger-button">${t('deleteBoard')}</button>`,t,onSubmit:()=>{
+    closeDialog();mutate(()=>{deleteBoard(project(),id,state.lang);ui.releaseFilter='';});toast(t('deleted'),true);
+  }});
 }
 function switchBoard(id){
   if(!project().boards.some(b=>b.id===id))return;
@@ -295,6 +301,7 @@ document.addEventListener('click',e=>{
  e.preventDefault();const a=target.dataset.action,id=target.dataset.id,compactPreference=!!target.closest('[data-sidebar-preference]');document.querySelector('#popover').innerHTML='';
  if(a.startsWith('new-')&&['note','tasks','links','tags','chart'].includes(a.slice(4))){editNode(null,a.slice(4));return;}
  switch(a){
+  case 'account-settings':account.openSettings();break;
   case 'navigate':navigate(target.dataset.view);if(ui.mode==='personal')document.querySelector('#view h1').focus();break;
   case 'workspace-mode':switchMode(target.dataset.value);break;
   case 'sidebar':ui.mobileSidebar=!ui.mobileSidebar;document.querySelector('.sidebar').classList.toggle('mobile-open',ui.mobileSidebar);document.querySelector('.sidebar-scrim').classList.toggle('visible',ui.mobileSidebar);syncSidebar();document.querySelector(ui.mobileSidebar?'.sidebar .brand':'.topbar [data-action="sidebar"]').focus();break;
@@ -329,6 +336,7 @@ document.addEventListener('click',e=>{
   case 'publish-release':confirmPublishRelease(id);break;
   case 'delete-release':confirmAction(t('deleteVersion'),t('deleteVersionHint'),()=>{mutate(()=>{removeRelease(project(),id);ui.releaseId='';ui.releaseFilter='';});toast(t('deleted'),true);});break;
   case 'new-board':editBoard();break;
+  case 'delete-board':removeBoard(id);break;
   case 'edit-board':editBoard(id);break;
   case 'switch-board':switchBoard(id);break;
   case 'open-board':if(project().boards.some(b=>b.id===id)){ui.view='tasks';ui.mobileSidebar=false;ui.tool='select';switchBoard(id);}break;

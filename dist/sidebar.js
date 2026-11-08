@@ -43,7 +43,7 @@ export function sidebarView(state,ui,t,button){
         ${button('theme-menu',state.theme==='system'?'monitor':state.theme==='dark'?'moon':'sun',`${t('theme')}: ${t(state.theme)}`)}
         <button class="icon-button compact-language" data-action="language-menu" title="${t('language')}" aria-label="${t('language')}">${state.lang==='uk'?'UA':state.lang.toUpperCase()}</button>
       </div>
-      <div class="user-row"><button class="user-avatar" data-action="settings" title="${t('settings')}" aria-label="${t('settings')}">L</button><div class="sidebar-label user-copy"><strong>${t(personal?'personalLife':'workspace')}</strong><span>${t('localOnly')}</span></div>${button('settings','more',t('settings'))}</div>
+      <div class="user-row"><button class="user-avatar" data-action="account-settings" title="${t('settings')}" aria-label="${t('settings')}">L</button><div class="sidebar-label user-copy"><strong>${t(personal?'personalLife':'workspace')}</strong><span>${t('localOnly')}</span></div>${button('settings','more',t('settings'))}</div>
     </div>
   </aside><button class="sidebar-scrim ${ui.mobileSidebar?'visible':''}" data-action="sidebar" aria-label="${t('close')}"></button>`;
 }

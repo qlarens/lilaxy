@@ -130,3 +130,7 @@ Object.assign(en,{"pinProject":"Pin project","unpinProject":"Unpin project","mov
 Object.assign(ru,{calendarDragHint:'Потяните по сетке — длительность; событие — перенос. Шаг 15 минут.'});
 Object.assign(uk,{calendarDragHint:'Потягніть по сітці — тривалість; подію — перенесення. Крок 15 хвилин.'});
 Object.assign(en,{calendarDragHint:'Drag on the grid to select a duration; drag an event to move it. 15-minute steps.'});
+
+Object.assign(ru,{deleteBoard:'Удалить доску',deleteBoardConfirm:'Удалить доску со всеми её колонками и задачами? Версии проекта сохранятся. Если это последняя доска, вместо неё появится пустая основная доска.'});
+Object.assign(uk,{deleteBoard:'Видалити дошку',deleteBoardConfirm:'Видалити дошку з усіма її колонками та завданнями? Версії проєкту збережуться. Замість останньої дошки з’явиться порожня основна дошка.'});
+Object.assign(en,{deleteBoard:'Delete board',deleteBoardConfirm:'Delete this board with all its columns and tasks? Project versions will be kept. Deleting the last board creates an empty main board.'});

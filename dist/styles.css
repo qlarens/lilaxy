@@ -249,7 +249,7 @@ dialog:has(.md-field){width:680px}
 .md-toolbar-spacer{flex:1}
 .md-source-icon{font-size:12px;font-weight:650}
 .md-visual .tiptap{min-height:180px;max-height:360px;overflow:auto;padding:13px 16px;font-size:12px;line-height:1.8;color:var(--text);outline:none;position:relative;overflow-wrap:anywhere}
-.md-visual .tiptap:has(>p:only-child>br:only-child)::before{content:attr(data-placeholder);color:var(--faint);pointer-events:none;position:absolute}
+.md-visual .tiptap.is-editor-empty::before{content:attr(data-placeholder);color:var(--faint);pointer-events:none;position:absolute}
 .md-visual .tiptap>*:first-child{margin-top:0}
 .md-visual .tiptap>*:last-child{margin-bottom:0}
 .md-visual p{margin:0 0 9px}

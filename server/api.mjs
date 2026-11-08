@@ -10,6 +10,7 @@ export async function verifyPassword(password,stored){
   return timingSafeEqual(Buffer.from(actual,'hex'),Buffer.from(key,'hex'));
 }
 const dummyHash=await passwordHash('invalid credentials');
+const publicUser=user=>({id:user.id,email:user.email,displayName:user.display_name||''});
 const fail=(status,code)=>Object.assign(Error(code),{status,code});
 async function body(req){let size=0;const chunks=[];
   for await(const chunk of req){size+=chunk.length;if(size>16*1024*1024)throw fail(413,'too_large');chunks.push(chunk);}
@@ -46,13 +47,31 @@ export function createApi({db,origin,secure}){
             if(!user||!valid)throw fail(401,'invalid_credentials');
           }
           const token=randomBytes(32).toString('hex');await db.addSession(hashToken(token),user.id);
-          res.setHeader('Set-Cookie',cookie(token,30*86400));return send(200,{user:{id:user.id,email:user.email}});
+          res.setHeader('Set-Cookie',cookie(token,30*86400));return send(200,{user:publicUser(user)});
         }finally{activeAuth--;}
       }
       const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
       const user=token?await db.session(hashToken(token)):null;if(!user)throw fail(401,'unauthorized');
       if(pathname!=='/api/auth/me'&&req.headers['x-lilaxy-user']!==user.id)throw fail(401,'account_changed');
-      if(pathname==='/api/auth/me'&&req.method==='GET')return send(200,{user});
+      if(pathname==='/api/auth/me'&&req.method==='GET')return send(200,{user:publicUser(user)});
+      if(pathname==='/api/auth/account'&&req.method==='PUT'){
+        const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
+        if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
+        if(entry.count>=30||activeAuth>=4)throw fail(429,'rate_limit');
+        entry.count++;attempts.set(key,entry);
+        const data=await body(req),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',displayName=typeof data?.displayName==='string'?data.displayName.trim():'',password=data?.password||'';
+        if(!displayName||displayName.length>100)throw fail(400,'name_format');
+        if(email.length>254||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password&&(password.length<12||password.length>128))throw fail(400,'credentials_format');
+        if(typeof data.currentPassword!=='string'||data.currentPassword.length>128)throw fail(400,'invalid_credentials');
+        activeAuth++;
+        try{
+          const current=await db.userById(user.id);
+          if(!current||!await verifyPassword(data.currentPassword,current.password_hash))throw fail(401,'invalid_credentials');
+          try{await db.updateUser(user.id,{email,displayName,passwordHash:password?await passwordHash(password):null},hashToken(token));}
+          catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'email_exists');throw error;}
+          return send(200,{user:{id:user.id,email,displayName}});
+        }finally{activeAuth--;}
+      }
       if(pathname==='/api/auth/logout'&&req.method==='POST'){await db.logout(hashToken(token));res.setHeader('Set-Cookie',cookie('',0));return send(200,{ok:true});}
       if(pathname==='/api/workspace'&&req.method==='GET')return send(200,await db.workspace(user.id));
       if(pathname==='/api/workspace'&&req.method==='PUT'){

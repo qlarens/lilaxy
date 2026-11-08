@@ -9,6 +9,13 @@ function memoryDatabase(){
  const users=new Map(),sessions=new Map(),spaces=new Map();
  return {health:async()=>{},findUser:async email=>users.get(email),
   addUser:async(id,email,password_hash)=>{if(users.has(email))throw Object.assign(Error(),{code:'ER_DUP_ENTRY'});const user={id,email,password_hash};users.set(email,user);return user;},
+  userById:async id=>[...users.values()].find(user=>user.id===id),
+  updateUser:async(id,{email,displayName,passwordHash},sessionHash)=>{
+   const user=[...users.values()].find(user=>user.id===id);
+   if(users.has(email)&&users.get(email)!==user)throw Object.assign(Error(),{code:'ER_DUP_ENTRY'});
+   users.delete(user.email);Object.assign(user,{email,display_name:displayName,...(passwordHash?{password_hash:passwordHash}:{})});users.set(email,user);
+   for(const [hash,owner] of sessions)if(owner.id===id&&hash!==sessionHash)sessions.delete(hash);
+  },
   addSession:async(hash,id)=>sessions.set(hash,[...users.values()].find(u=>u.id===id)),session:async hash=>sessions.get(hash),logout:async hash=>sessions.delete(hash),
   workspace:async id=>spaces.get(id)||{state:null,revision:0},save:async(id,state,revision)=>{if((spaces.get(id)?.revision||0)!==revision)return null;spaces.set(id,{state,revision:revision+1});return revision+1;}};
 }
@@ -39,6 +46,25 @@ test('account API isolates users, blocks CSRF, validates data, detects stale rev
  assert.equal((await request('workspace','PUT',{state,revision:1},a)).data.revision,2);
  assert.equal((await request('workspace','PUT',{state:{},revision:2},a)).status,400);
  assert.equal((await request('workspace','PUT',{state,revision:2},b,{'X-Lilaxy-User':a.id})).status,401);
+ const oldSession=await request('auth/login','POST',credentials),oldAuth={cookie:oldSession.cookie.split(';')[0],id:a.id};
+ const update={displayName:'  Новое имя 🌌  ',email:'New@lilaxy.com',password:'replacement-password-123',currentPassword:credentials.password};
+ assert.equal((await request('auth/account','PUT',update)).status,401);
+ assert.equal((await request('auth/account','PUT',update,a,{Origin:'https://evil.test'})).status,403);
+ assert.equal((await request('auth/account','PUT',update,a,{'X-Lilaxy-User':b.id})).status,401);
+ assert.equal((await request('auth/account','PUT',{...update,currentPassword:'wrong'},a)).status,401);
+ assert.equal((await request('auth/account','PUT',{...update,displayName:' '},a)).status,400);
+ assert.equal((await request('auth/account','PUT',{...update,password:'short'},a)).status,400);
+ assert.equal((await request('auth/account','PUT',{...update,email:'second@lilaxy.com'},a)).status,409);
+ const changed=await request('auth/account','PUT',update,a);assert.equal(changed.status,200);
+ assert.deepEqual(changed.data.user,{id:a.id,email:'new@lilaxy.com',displayName:'Новое имя 🌌'});
+ assert.deepEqual((await request('auth/me','GET',undefined,a)).data,changed.data);
+ assert.equal((await request('auth/me','GET',undefined,oldAuth)).status,401);
+ assert.equal((await request('auth/login','POST',credentials)).status,401);
+ assert.equal((await request('auth/login','POST',{email:'new@lilaxy.com',password:credentials.password})).status,401);
+ assert.equal((await request('auth/login','POST',{email:'new@lilaxy.com',password:update.password})).status,200);
+ assert.deepEqual((await request('workspace','GET',undefined,a)).data.state,state);
+ assert.equal((await request('auth/account','PUT',{...update,password:'',currentPassword:update.password,displayName:'Other'},a)).status,200);
+ assert.equal((await request('auth/login','POST',{email:'new@lilaxy.com',password:update.password})).status,200);
  assert.equal((await request('auth/logout','POST',{},a)).status,200);
  assert.equal((await request('workspace','GET',undefined,a)).status,401);
 });
