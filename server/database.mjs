@@ -1,12 +1,11 @@
 import mariadb from 'mariadb';
-import { readFile } from 'node:fs/promises';
+import { initializeSchema } from './initialize-schema.mjs';
 export async function connectDatabase() {
   if(!process.env.DB_PASSWORD)throw Error('Set DB_PASSWORD. See DEPLOYMENT.md');
   const pool=mariadb.createPool({host:process.env.DB_HOST||'127.0.0.1',port:Number(process.env.DB_PORT||3306),
     user:process.env.DB_USER||'lilaxy',password:process.env.DB_PASSWORD,database:process.env.DB_NAME||'lilaxy',
     connectionLimit:10,acquireTimeout:5000,socketTimeout:15000,charset:'utf8mb4',jsonStrings:true});
-  const sql=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
-  for(const statement of sql.split(';').map(s=>s.trim()).filter(Boolean))await pool.query(statement);
+  try{await initializeSchema(pool);}catch(error){await pool.end();throw error;}
   return {
     health:()=>pool.query('SELECT 1'),
     findUser:async email=>(await pool.query('SELECT * FROM users WHERE email=?',[email]))[0],
