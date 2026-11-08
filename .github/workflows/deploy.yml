@@ -41,6 +41,7 @@ jobs:
           DB_NAME: lilaxy_test
           DB_PASSWORD: test-only-password
       - run: bash -n deploy/release.sh
+      - run: bash -n deploy/setup-runtime.sh
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test

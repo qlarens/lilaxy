@@ -8,7 +8,8 @@ User=lilaxy
 Group=lilaxy
 WorkingDirectory=/srv/lilaxy/current
 EnvironmentFile=/etc/lilaxy.env
-ExecStart=/usr/bin/node server.mjs
+Environment=PATH=/srv/lilaxy/runtime/current/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/srv/lilaxy/runtime/current/bin/node server.mjs
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=30
