@@ -1,3 +1,4 @@
+import { brandMark } from './brand.js';
 import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
 import { mountProjectDrag } from './project-interactions.js';
 import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
@@ -27,7 +28,7 @@ const node=id=>project().nodes.find(n=>n.id===id);
 const dialog=()=>document.querySelector('#editor');
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 const personal=personalWorkspace({state:()=>state,t,mutate:mutatePersonal,confirm:confirmAction,redraw:renderView,notify:toast});
-function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Dash — ${t(ui.mode==='personal'?ui.view:'workspace')}`;}
+function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Lilaxy — ${t(ui.mode==='personal'?ui.view:'workspace')}`;}
 systemTheme.addEventListener('change',applyTheme);
 function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(state));ui.storageError=false;}catch{ui.storageError=true;toast(t('storageError'));}applyTheme();}
 function remember(){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();}
@@ -196,8 +197,8 @@ function quickTask(columnId,id,nodeId){
 function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;if(['theme-menu','language-menu'].includes(anchor?.dataset.action)){menu.dataset.sidebarPreference=anchor.dataset.action;menu.setAttribute('role','group');menu.setAttribute('aria-label',t(anchor.dataset.action==='theme-menu'?'theme':'language'));menu.querySelector('button')?.focus();}}
 const menuItem=(action,ic,label,sub='',extra='')=>`<button data-action="${action}" ${extra}>${icon(ic)}<span><strong>${esc(label)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
 function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</div>${[['note','note','note'],['tasks','check','taskList'],['links','link','linkList'],['tags','tag','tagList'],['chart','chart','chart']].map(([type,ic,label])=>menuItem(`new-${type}`,ic,t(label))).join('')}`,anchor);}
-function settingsMenu(anchor){const projects=ui.mode==='projects';popover(`<div class="menu-caption">DASH · ${t('settings')}</div>${projects?`${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>`:''}${menuItem('export','download',t('export'),t('personalBackupHint'))}${menuItem('import','upload',t('import'),t('importHint'))}${projects?`<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`:''}`,anchor);}
-function exportData(){const blob=new Blob([JSON.stringify({...state,personal:state.personal??emptyPersonal()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`dash-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
+function settingsMenu(anchor){const projects=ui.mode==='projects';popover(`<div class="menu-caption">Lilaxy · ${t('settings')}</div>${projects?`${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>`:''}${menuItem('export','download',t('export'),t('personalBackupHint'))}${menuItem('import','upload',t('import'),t('importHint'))}${projects?`<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`:''}`,anchor);}
+function exportData(){const blob=new Blob([JSON.stringify({...state,personal:state.personal??emptyPersonal()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lilaxy-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
 function undo(){if(!undoStack.length)return;state=JSON.parse(undoStack.pop());ui.releaseDrafts={};ui.camera.initialized=false;persist();render();toast(t('saved'));}
 function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
 function setTaskColumn(nodeId,id,columnId,before=null){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId,before));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
@@ -268,7 +269,7 @@ async function copyReleaseReport(id){
 function downloadReleaseReport(id){
  const release=project().releases.find(r=>r.id===id);if(!release)return;
  const url=URL.createObjectURL(new Blob([currentReleaseReport(id)],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');
- a.href=url;a.download='Dash-'+release.name.replace(/[^\p{L}\p{N}._-]+/gu,'-')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ a.href=url;a.download='Lilaxy-'+release.name.replace(/[^\p{L}\p{N}._-]+/gu,'-')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function bindReleaseDateFields(){
  const input=dialog().querySelector('[name=releasedOn]'),unknown=dialog().querySelector('[name=unknownReleaseDate]');
@@ -348,7 +349,7 @@ document.addEventListener('click',e=>{
   case 'export':exportData();break;
   case 'import':document.querySelector('#import-file').click();break;
   case 'undo':undo();break;
-  case 'help':openDialog({title:t('help'),body:`<div class="help-visual">${icon('canvas')}<span>Dash</span></div><p class="help-copy">${t('helpText')}</p><div class="help-shortcuts"><kbd>Ctrl / ⌘ + K</kbd><kbd>Esc</kbd><kbd>Delete</kbd></div>`,footer:`<button type="button" class="primary-button" data-action="close-dialog">${t('done')}</button>`,t});break;
+  case 'help':openDialog({title:t('help'),body:`<div class="help-visual">${brandMark()}<span>Lilaxy</span></div><p class="help-copy">${t('helpText')}</p><div class="help-shortcuts"><kbd>Ctrl / ⌘ + K</kbd><kbd>Esc</kbd><kbd>Delete</kbd></div>`,footer:`<button type="button" class="primary-button" data-action="close-dialog">${t('done')}</button>`,t});break;
  }
 });
 document.addEventListener('input',e=>{

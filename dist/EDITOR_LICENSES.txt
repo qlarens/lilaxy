@@ -1,4 +1,4 @@
-Third-party packages bundled into the Dash description editor.
+Third-party packages bundled into the Lilaxy description editor.
 
 @tiptap/core 3.32.2 — MIT
 MIT License
