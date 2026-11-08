@@ -3,3 +3,8 @@ node_modules/
 .DS_Store
 
 .sites-runtime/
+.env
+.env.*
+!.env.example
+artifacts/
+*.sql.gz

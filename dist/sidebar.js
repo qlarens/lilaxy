@@ -23,7 +23,7 @@ export function sidebarView(state,ui,t,button){
   const navItem=(view,name)=>`<button class="nav-item ${ui.view===view?'active':''}" data-action="navigate" data-view="${view}" title="${t(view)}" aria-label="${t(view)}" ${ui.view===view?'aria-current="page"':''}>${icon(name)}<span class="sidebar-label">${t(view)}</span>${ui.view===view?'<span class="active-dot"></span>':''}</button>`;
   return `<aside id="sidebar" class="sidebar ${ui.mobileSidebar?'mobile-open':''} ${ui.sidebarMinimised?'is-minimised':''}" aria-label="${t('sidebar')}">
     <div class="sidebar-header">
-      <a class="brand" href="#" data-action="navigate" data-view="${personal?'personalToday':'canvas'}" aria-label="Lilaxy">${brandMark()}<span class="brand-wordmark">Lilaxy</span><span class="version-label">1.2.1</span></a>
+      <a class="brand" href="#" data-action="navigate" data-view="${personal?'personalToday':'canvas'}" aria-label="Lilaxy">${brandMark()}<span class="brand-wordmark">Lilaxy</span></a>
       <button type="button" class="icon-button sidebar-toggle" data-action="minimise-sidebar" title="${t(ui.sidebarMinimised?'expandSidebar':'minimiseSidebar')}" aria-label="${t(ui.sidebarMinimised?'expandSidebar':'minimiseSidebar')}" aria-expanded="${!ui.sidebarMinimised}" aria-controls="sidebar">${icon('panelCollapse')}</button>
     </div>
     <div class="workspace-mode" role="group" aria-label="${t('modeLabel')}">${[['projects','folder','projects'],['personal','heart','personalLife']].map(([mode,symbol,label])=>`<button type="button" data-action="workspace-mode" data-value="${mode}" aria-pressed="${ui.mode===mode}" aria-label="${t(label)}" title="${t(label)}">${icon(symbol)}<span>${t(label)}</span></button>`).join('')}</div>
@@ -38,6 +38,7 @@ export function sidebarView(state,ui,t,button){
         <div class="preference-row"><span>${t('theme')}</span><div class="segmented theme-switch">${['light','dark','system'].map((th,i)=>`<button data-action="theme" data-value="${th}" class="${state.theme===th?'active':''}" aria-label="${t(th)}" title="${t(th)}" aria-pressed="${state.theme===th}">${icon(['sun','moon','monitor'][i])}</button>`).join('')}</div></div>
         <div class="preference-row"><span>${t('language')}</span><div class="segmented lang-switch">${[['ru','RU','Русский'],['uk','UA','Українська'],['en','EN','English']].map(([lang,label,title])=>`<button data-action="language" data-value="${lang}" title="${title}" lang="${lang}" aria-pressed="${state.lang===lang}" class="${state.lang===lang?'active':''}">${label}</button>`).join('')}</div></div>
       </div>
+      <div class="sidebar-version">Lilaxy · 1.3.0</div>
       <div class="compact-preferences">
         ${button('theme-menu',state.theme==='system'?'monitor':state.theme==='dark'?'moon':'sun',`${t('theme')}: ${t(state.theme)}`)}
         <button class="icon-button compact-language" data-action="language-menu" title="${t('language')}" aria-label="${t('language')}">${state.lang==='uk'?'UA':state.lang.toUpperCase()}</button>

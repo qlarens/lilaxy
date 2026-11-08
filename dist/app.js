@@ -1,4 +1,5 @@
 import { brandMark } from './brand.js';
+import { openAccount } from './account.js';
 import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
 import { mountProjectDrag } from './project-interactions.js';
 import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
@@ -16,7 +17,8 @@ import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,
 import { mountCanvas } from './canvas.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
-const loaded=loadState(localStorage);
+const account=await openAccount();
+const loaded=loadState({getItem:()=>JSON.stringify(account.state)});
 let state=loaded.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup,boardTabCleanup,projectDragCleanup;
 const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:!!loaded.error,camera:{x:0,y:0,zoom:1,initialized:false}};
 ui.mode=loadWorkspaceMode(localStorage);
@@ -30,15 +32,14 @@ const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 const personal=personalWorkspace({state:()=>state,t,mutate:mutatePersonal,confirm:confirmAction,redraw:renderView,notify:toast});
 function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Lilaxy — ${t(ui.mode==='personal'?ui.view:'workspace')}`;}
 systemTheme.addEventListener('change',applyTheme);
-function persist(){try{localStorage.setItem('dash.workspace.v1',JSON.stringify(state));ui.storageError=false;}catch{ui.storageError=true;toast(t('storageError'));}applyTheme();}
+function persist(){account.save(state);ui.storageError=false;applyTheme();}
 function remember(){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();}
 function mutate(fn,redraw=true){remember();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function mutatePersonal(fn,removed=false){
  remember();state.personal??=emptyPersonal();fn(state.personal);persist();
  const status=document.querySelector('.save-state');
  status.classList.toggle('error',ui.storageError);
- status.title=t(ui.storageError?'storageError':'localOnly');
- status.lastChild.textContent=t(ui.storageError?'storageError':'local');
+ account.decorate();
  if(removed&&!ui.storageError)toast(t('deleted'),true);
 }
 function toast(message,undo=false){clearTimeout(toastTimer);const el=document.querySelector('#toast');el.innerHTML=`${icon('check')}<span>${esc(message)}</span>${undo?`<button data-action="undo">${t('undo')}</button>`:''}`;el.classList.add('visible');toastTimer=setTimeout(()=>el.classList.remove('visible'),4500);}
