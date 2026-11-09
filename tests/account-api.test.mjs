@@ -176,3 +176,24 @@ test('account cookies keep two sessions isolated and username routes only select
  assert.equal((await request('auth/me',{handle:'first_user'})).status,401);
  assert.equal((await request('auth/me',{handle:'second_user'})).user.id,second.id);
 });
+
+test('production accepts sign-in on the workspace subdomain with the old origin settings',async t=>{
+ const apex='https://lilaxy.com',app='https://app.lilaxy.com';
+ const api=createApi({db:memoryDatabase(),origin:apex,secure:true,cookieDomain:'lilaxy.com'});
+ const server=createServer((req,res)=>api(req,res,req.url));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+ const base='http://127.0.0.1:'+server.address().port+'/api/auth/';
+ const credentials={email:'workspace@test.invalid',password:'correct-password-123'};
+ const request=(action,origin,site='same-origin')=>fetch(base+action,{method:'POST',headers:{
+  Origin:origin,'Content-Type':'application/json','Sec-Fetch-Site':site
+ },body:JSON.stringify(credentials)});
+ assert.equal((await request('register',apex)).status,200);
+ const login=await request('login',app);
+ assert.equal(login.status,200);
+ assert.match(login.headers.getSetCookie()[0],/Domain=lilaxy\.com/);
+ assert.equal((await login.json()).user.email,credentials.email);
+ for(const origin of ['http://app.lilaxy.com','https://app.lilaxy.com.invalid','https://other.lilaxy.com']){
+  assert.equal((await request('login',origin)).status,403);
+ }
+ assert.equal((await request('login',app,'cross-site')).status,403);
+});

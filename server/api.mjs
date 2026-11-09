@@ -28,6 +28,8 @@ async function body(req){let size=0;const chunks=[];
 }
 export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
   const allowedOrigins=new Set([origin,...origins]);
+  // The public site sends users to the app even with an older production environment file.
+  if(secure&&(origin==='https://lilaxy.com'||origin==='https://www.lilaxy.com'))allowedOrigins.add('https://app.lilaxy.com');
   if(cookieDomain){
     if(!secure||!/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(cookieDomain))throw Error('Shared session cookies require HTTPS and a valid domain');
     for(const value of allowedOrigins){

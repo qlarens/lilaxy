@@ -18,6 +18,9 @@ const accountCopy={
  en:{accountSettings:'Account settings',displayName:'Display name',currentPassword:'Current password',newPassword:'New password',passwordHint:'Leave blank to keep your current password.',name_format:'Enter a name of up to 100 characters.',language:'Language',save:'Save',cancel:'Cancel',close:'Close'}
 };
 for(const language of Object.keys(copy))Object.assign(copy[language],accountCopy[language]);
+copy.en.origin='Sign-in is unavailable at this address. Open app.lilaxy.com and try again.';
+copy.ru.origin='Вход с этого адреса недоступен. Откройте app.lilaxy.com и попробуйте снова.';
+copy.uk.origin='Вхід із цієї адреси недоступний. Відкрийте app.lilaxy.com і спробуйте ще раз.';
 const requested=new URLSearchParams(location.search).get('lang');
 let lang=preferredLanguage(requested),expectedUser;
 const authTheme=matchMedia('(prefers-color-scheme: dark)');
