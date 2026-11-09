@@ -10,10 +10,22 @@ body.landing { overflow: auto; color: var(--text); background: var(--bg); }
 .landing-header-row,.landing-footer-row { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 16px; }
 .landing-brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; color: var(--text); font-size: 23px; font-weight: 750; letter-spacing: -.04em; }
 .landing-brand svg { width: 28px; height: 28px; color: var(--accent-strong); }
-.landing-nav,.landing-actions,.landing-cta { display: flex; align-items: center; gap: 12px; }
-.landing-nav a { display: grid; place-items: center; min-height: 44px; padding-inline: 12px; border-radius: 7px; color: var(--muted); font-size: 13px; }
-.landing-nav a:hover { background: var(--accent-faint); color: var(--accent-strong); }
-.landing-actions select { min-height: 44px; max-width: 130px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font-size: 13px; }
+.landing-actions,.landing-cta { display: flex; align-items: center; gap: 12px; }
+.landing-actions select {
+  appearance: none;
+  min-height: 44px;
+  width: 108px;
+  padding-inline: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
 .landing-intro { padding-top: clamp(38px,7vw,82px); }
 .landing-intro-copy { max-width: 740px; margin-inline: auto; text-align: center; display: grid; justify-items: center; gap: 16px; animation: landing-enter .32s ease both; }
 .landing-version { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); padding: 6px 10px; border-radius: 7px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 600; }
@@ -59,7 +71,6 @@ body.landing { overflow: auto; color: var(--text); background: var(--bg); }
 @keyframes landing-enter { from { opacity: .25; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 700px) {
   .landing-wrap { width: calc(100% - 28px); }
-  .landing-nav { display: none; }
   .landing-intro-copy { gap: 12px; }
   .landing-features,.landing-film,.landing .demo-tour { grid-template-columns: minmax(0,1fr); }
   .landing .demo-tour .tour-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 6px; border-inline-end: 0; border-bottom: 1px solid var(--border); }

@@ -4,7 +4,7 @@ import { preferredLanguage, showCookies } from './preferences.js';
 
 const copy = {
   ru: {
-    skip:'Перейти к содержанию', features:'Возможности', demo:'Демо', login:'Войти', language:'Язык',
+    skip:'Перейти к содержанию', chapters:'Главы видео', login:'Войти', language:'Язык',
     title:'Проекты и личные планы',
     lead:'Связывайте идеи на холсте, ведите общие доски задач и планируйте неделю в календаре. Для личных планов есть отдельное пространство.',
     open:'Открыть приложение', watch:'Смотреть демо', featureTitle:'Холст, доски и календарь',
@@ -15,7 +15,7 @@ const copy = {
     preview:'Интерактивное пространство'
   },
   uk: {
-    skip:'Перейти до вмісту', features:'Можливості', demo:'Демо', login:'Увійти', language:'Мова',
+    skip:'Перейти до вмісту', chapters:'Розділи відео', login:'Увійти', language:'Мова',
     title:'Проєкти й особисті плани',
     lead:'Поєднуйте ідеї на полотні, ведіть спільні дошки завдань і плануйте тиждень у календарі. Для особистих планів є окремий простір.',
     open:'Відкрити застосунок', watch:'Дивитися демо', featureTitle:'Полотно, дошки й календар',
@@ -30,6 +30,7 @@ const copy = {
 const labels = [...document.querySelectorAll('[data-copy]')];
 copy.en = Object.fromEntries(labels.map(label => [label.dataset.copy, label.textContent]));
 copy.en.language = 'Language';
+copy.en.chapters = 'Demo chapters';
 const language = document.querySelector('#site-language');
 const preview = document.querySelector('[data-preview-surface]');
 const film = document.querySelector('video');
@@ -59,7 +60,7 @@ function draw(lang) {
   });
   preview.innerHTML = tourView(lang, {compact:true});
   mountTour(preview.firstElementChild, lang);
-  document.querySelector('.film-chapters').setAttribute('aria-label', strings.demo);
+  document.querySelector('.film-chapters').setAttribute('aria-label', strings.chapters);
   for (const track of film.textTracks) {
     track.mode = track.language === lang && lang !== 'en' ? 'showing' : 'disabled';
   }
