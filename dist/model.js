@@ -1,7 +1,8 @@
 import { normalizeReleases,validateProjectReleases } from './releases.js';
+import { stickerIds } from './canvas-stickers.js';
 import { validatePersonal } from './personal-model.js';
 export const uid = () => globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-export const nodeTypes = ['project','note','tasks','links','tags','chart'];
+export const nodeTypes = ['project','note','tasks','links','tags','chart','sticker'];
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function safeUrl(value) { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u.href : null; } catch { return null; } }
 export const allTasks = project => project.nodes.filter(n => n.type === 'tasks').flatMap(n => n.items.map(item => ({...item,nodeId:n.id})));
@@ -177,6 +178,7 @@ export function validateState(s) {
   for(const p of s.projects) {
     if(!p || !string(p.id,100) || projectIds.has(p.id) || !string(p.name,200) || !string(p.description,20000) || !/^#[0-9a-f]{6}$/i.test(p.color) || !Array.isArray(p.nodes) || p.nodes.length>2000 || !Array.isArray(p.edges) || p.edges.length>10000) return false;
     if(p.pinned!==undefined && typeof p.pinned!=='boolean') return false;
+    if(p.canvasLocked!==undefined && typeof p.canvasLocked!=='boolean') return false;
     const boardIds=new Set();
     if(p.boards!==undefined){
       if(!Array.isArray(p.boards)||!p.boards.length)return false;
@@ -190,7 +192,9 @@ export function validateState(s) {
     }
     projectIds.add(p.id); const ids=new Set();
     for(const n of p.nodes) {
-      if(!n || !string(n.id,100) || ids.has(n.id) || !nodeTypes.includes(n.type) || !string(n.title,200) || !Number.isFinite(n.x) || !Number.isFinite(n.y) || Math.abs(n.x)>100000 || Math.abs(n.y)>100000 || !Number.isFinite(n.width) || n.width<180 || n.width>600 || !Array.isArray(n.tags) || n.tags.length>100 || !n.tags.every(t=>string(t,100))) return false;
+      if(!n || !string(n.id,100) || ids.has(n.id) || !nodeTypes.includes(n.type) || !string(n.title,200) || !Number.isFinite(n.x) || !Number.isFinite(n.y) || Math.abs(n.x)>100000 || Math.abs(n.y)>100000 || !Number.isFinite(n.width) || n.width<(n.type==='sticker'?96:180) || n.width>600 || !Array.isArray(n.tags) || n.tags.length>100 || !n.tags.every(t=>string(t,100))) return false;
+      if(n.canvasPinned!==undefined && typeof n.canvasPinned!=='boolean') return false;
+      if(n.type==='sticker' && !stickerIds.includes(n.sticker)) return false;
       ids.add(n.id);
       if(['note','project'].includes(n.type) && !string(n.body)) return false;
       if(n.type==='tasks' && (!Array.isArray(n.items) || n.items.length>1000 || new Set(n.items.map(i=>i.id)).size!==n.items.length || !n.items.every(i=>i && string(i.id,100) && string(i.text,1000) && ['todo','doing','done'].includes(i.status)))) return false;

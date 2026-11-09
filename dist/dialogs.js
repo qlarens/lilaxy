@@ -20,7 +20,7 @@ export function openDialog({title,subtitle='',body,footer='',onSubmit,t,danger=f
   dialog.scrollTop=0;dialog.querySelector('.dialog-scroll').scrollTop=0;
   bindMarkdownField(dialog,t);
   dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(dialog.querySelector('form').reportValidity())onSubmit?.(new FormData(e.target),dialog);});
-  dialog.onclose=()=>{previous?.isConnected&&previous.focus();};
+  dialog.onclose=()=>{previous?.isConnected&&previous.focus({preventScroll:true});};
   dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}};
 }
 export function nodeFields(n,t) {

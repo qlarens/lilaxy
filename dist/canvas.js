@@ -67,7 +67,13 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     }
     if(e.button!==0 || e.target.closest('button,input,a,select,.edge-hit'))return;
     const card=e.target.closest('.canvas-card');
-    if(card){onSelect(card.dataset.id);if(ui.tool==='connect')return;if(!e.target.closest('.card-drag'))return;const n=project.nodes.find(n=>n.id===card.dataset.id);gesture={type:'node',n,el:card,startX:e.clientX,startY:e.clientY,x:n.x,y:n.y};card.classList.add('dragging');}
+    if(card){
+      onSelect(card.dataset.id);
+      const n=project.nodes.find(n=>n.id===card.dataset.id);
+      if(project.canvasLocked||n.canvasPinned||ui.tool==='connect'||!e.target.closest('.card-drag'))return;
+      gesture={type:'node',n,el:card,startX:e.clientX,startY:e.clientY,x:n.x,y:n.y};
+      card.classList.add('dragging');
+    }
     else{gesture={type:'pan',startX:e.clientX,startY:e.clientY,x:ui.camera.x,y:ui.camera.y};viewport.classList.add('panning');}
     gesture.id=e.pointerId;
     viewport.setPointerCapture(e.pointerId);
@@ -107,11 +113,11 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
       return;
     }
     if(e.target.closest('button,input,a,select,label'))return;
-    const card=e.target.closest('.canvas-card');if(card&&ui.tool==='connect')onConnect(card.dataset.id);
+    const card=e.target.closest('.canvas-card');if(card&&!project.canvasLocked&&ui.tool==='connect')onConnect(card.dataset.id);
     else if(!card&&!e.target.closest('.edge-hit'))onSelect(null);
   },true);
-  viewport.addEventListener('dblclick',e=>{const card=e.target.closest('.canvas-card');if(card&&!e.target.closest('input,a,button'))onEdit(card.dataset.id);const edge=e.target.closest('.edge');if(edge)onRemoveEdge(edge.dataset.edge);});
-  viewport.addEventListener('keydown',e=>{const edge=e.target.closest('.edge');if(edge&&['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();onRemoveEdge(edge.dataset.edge);}if(e.key==='Enter'&&e.target.classList.contains('canvas-card')){e.preventDefault();ui.tool==='connect'?onConnect(e.target.dataset.id):onEdit(e.target.dataset.id);}});
+  viewport.addEventListener('dblclick',e=>{if(project.canvasLocked)return;const card=e.target.closest('.canvas-card');if(card&&!e.target.closest('input,a,button'))onEdit(card.dataset.id);const edge=e.target.closest('.edge');if(edge)onRemoveEdge(edge.dataset.edge);});
+  viewport.addEventListener('keydown',e=>{if(project.canvasLocked)return;const edge=e.target.closest('.edge');if(edge&&['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();onRemoveEdge(edge.dataset.edge);}if(e.key==='Enter'&&e.target.classList.contains('canvas-card')){e.preventDefault();ui.tool==='connect'?onConnect(e.target.dataset.id):onEdit(e.target.dataset.id);}});
   viewport.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(-e.deltaY*.002);else{ui.camera.x-=e.deltaX;ui.camera.y-=e.deltaY;updateCamera();}},{passive:false});
   observer=new ResizeObserver(()=>{drawEdges();updateCamera();});observer.observe(viewport);elements().forEach(e=>observer.observe(e));
   drawEdges(); if(!ui.camera.initialized){

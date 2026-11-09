@@ -442,3 +442,22 @@ dialog.md-palette-used{animation:none}
 .md-swatch:hover,.md-swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
 .md-swatch-reset{color:var(--muted);font-size:21px;font-weight:400}
 @media(hover:none){.project-cover>.project-pin{opacity:1}}
+
+/* Canvas locks and sticker controls. */
+.canvas-lock{position:absolute;top:12px;right:12px;z-index:8}
+.canvas-lock .icon-button{width:36px;height:36px;border:1px solid var(--border);background:var(--surface);border-radius:8px}
+.canvas-lock [aria-pressed=true],.canvas-card-actions [aria-pressed=true],.canvas-sticker-actions [aria-pressed=true]{color:var(--accent-strong);background:var(--accent-soft)}
+.canvas-card-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.canvas-card-actions .icon-button,.canvas-sticker-actions .icon-button{width:28px;height:28px}
+.canvas-pinned .card-drag,.canvas-locked .card-drag{cursor:default}
+.canvas-card.type-sticker,.canvas-card.type-sticker:hover,.canvas-card.type-sticker.selected{padding:0;border:0;background:none;box-shadow:none}
+.type-sticker .card-drag{margin:0;padding:0;display:block}
+.type-sticker .card-drag svg,.sticker-picker svg{display:block;width:100%;height:auto;pointer-events:none}
+.type-sticker.selected .card-drag{outline:1px dashed var(--accent);outline-offset:3px;border-radius:10px}
+.canvas-sticker-actions{position:absolute;top:0;right:0;display:flex;gap:3px;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);opacity:0}
+.type-sticker:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions{opacity:1}
+.sticker-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sticker-picker button{display:grid;justify-items:center;gap:4px;min-width:0;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--bg);font-size:12px;overflow-wrap:anywhere}
+.sticker-picker button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sticker-picker svg{max-width:96px}
+@media (max-width:420px){.sticker-picker{gap:6px}.sticker-picker button{padding:6px}.canvas-lock{top:8px;right:8px}}

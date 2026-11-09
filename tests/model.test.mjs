@@ -13,3 +13,18 @@ test('import rejects broken links, duplicate identities, unsupported types and i
 test('unsafe URLs are rejected and user content is HTML escaped',()=>{for(const url of ['javascript:alert(1)','data:text/html,test','file:///secret','not a url'])assert.equal(safeUrl(url),null);assert.equal(safeUrl('https://example.com'),'https://example.com/');assert.equal(esc('<img src=x onerror="bad">'), '&lt;img src=x onerror=&quot;bad&quot;&gt;');});
 test('every interface locale contains the same translation keys',()=>{const expected=Object.keys(languages.ru).sort();for(const locale of Object.values(languages))assert.deepEqual(Object.keys(locale).sort(),expected);});
 test('every supported card type can be persisted',()=>{const s=seed();for(const type of ['note','tasks','links','tags','chart','project'])s.projects[0].nodes.push(createNode(type,'Title'));assert.equal(validateState(s),true);});
+
+test('canvas locks and sticker choices survive a workspace round trip',()=>{
+  const state=seed(),project=state.projects[0];
+  project.canvasLocked=true;
+  project.nodes[0].canvasPinned=true;
+  const sticker={...createNode('sticker','Rocket'),sticker:'rocket',width:144,canvasPinned:true};
+  project.nodes.push(sticker);
+  assert.equal(validateState(state),true);
+  assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+  for(const [target,key,value] of [[project,'canvasLocked','true'],[sticker,'canvasPinned',1],[sticker,'sticker','missing']]){
+    const previous=target[key];
+    target[key]=value;assert.equal(validateState(state),false);
+    target[key]=previous;
+  }
+});

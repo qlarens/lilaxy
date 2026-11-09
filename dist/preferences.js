@@ -57,18 +57,18 @@ export function preferredLanguage(requested) {
 }
 
 const cookieCopy = {
-  en:['Cookies','Lilaxy uses cookies to keep you signed in and remember your language and theme.','Accept cookies','Later'],
-  ru:['Файлы cookie','Lilaxy использует файлы cookie, чтобы сохранять вход, язык и тему.','Принять cookie','Позже'],
-  uk:['Файли cookie','Lilaxy використовує файли cookie, щоб зберігати вхід, мову й тему.','Прийняти cookie','Пізніше']
+  en:['Cookies','Lilaxy uses cookies to keep you signed in and remember your language and theme.','Accept cookies'],
+  ru:['Файлы cookie','Lilaxy использует файлы cookie, чтобы сохранять вход, язык и тему.','Принять'],
+  uk:['Файли cookie','Lilaxy використовує файли cookie, щоб зберігати вхід, мову й тему.','Прийняти']
 };
-let cookieNoticeDismissed = false;
+let cookieNoticeAccepted = false;
 
 export function showCookies(lang, container = document.body) {
-  if (cookieNoticeDismissed) return;
+  if (cookieNoticeAccepted) return;
   try { if (localStorage.getItem('lilaxy.cookies') === 'seen') return; } catch {}
   if (document.cookie.split(';').some(value => value.trim() === 'lilaxy_cookie_notice=seen')) return;
 
-  const [title,message,accept,later] = cookieCopy[lang] || cookieCopy.en;
+  const [title,message,accept] = cookieCopy[lang] || cookieCopy.en;
   let panel = document.querySelector('#cookie-notice');
   if (panel?.lang === lang) return;
   if (!panel) {
@@ -78,26 +78,22 @@ export function showCookies(lang, container = document.body) {
     panel.setAttribute('aria-labelledby','cookie-title');
     panel.setAttribute('aria-describedby','cookie-message');
     panel.innerHTML = `<h2 id="cookie-title"></h2><p id="cookie-message"></p>
-      <div class="cookie-actions"><button type="button" class="secondary-button" data-cookie-later></button>
-      <button type="button" class="primary-button" data-cookie-accept autofocus></button></div>`;
+      <div class="cookie-actions"><button type="button" class="primary-button" data-cookie-accept autofocus></button></div>`;
     panel.querySelector('[data-cookie-accept]').onclick = () => {
+      cookieNoticeAccepted = true;
       try { localStorage.setItem('lilaxy.cookies', 'seen'); } catch {}
       const domain = sharedHost() ? '; Domain=lilaxy.com' : '';
       const secure = location.protocol === 'https:' ? '; Secure' : '';
       document.cookie = 'lilaxy_cookie_notice=seen; Path=/; Max-Age=31536000; SameSite=Lax' + domain + secure;
       panel.close();
     };
-    panel.querySelector('[data-cookie-later]').onclick = () => panel.close();
-    panel.addEventListener('close', () => {
-      cookieNoticeDismissed = true;
-      panel.remove();
-    }, {once:true});
+    panel.addEventListener('cancel', event => event.preventDefault());
+    panel.addEventListener('close', () => panel.remove(), {once:true});
     container.append(panel);
   }
   panel.lang = lang;
   panel.querySelector('#cookie-title').textContent = title;
   panel.querySelector('#cookie-message').textContent = message;
   panel.querySelector('[data-cookie-accept]').textContent = accept;
-  panel.querySelector('[data-cookie-later]').textContent = later;
   if (!panel.open) panel.showModal();
 }
