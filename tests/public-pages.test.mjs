@@ -56,8 +56,12 @@ test('production hosts separate the interactive landing and username paths',asyn
   assert.equal(app.status,200);
   assert.match(app.headers.get('x-robots-tag'),/noindex/);
   assert.match(app.body.toString(),/<script type="module" src="\/app\.js(?:\?[^"]*)?"/);
-  for(const [name,type] of [['favicon.ico','image/x-icon'],['favicon-32.png','image/png'],['apple-touch-icon.png','image/png']]){
-    assert.ok(app.body.toString().includes('href="/'+name+'"'));
+  for(const html of [app.body.toString(),(await onHost('lilaxy.com','/')).body.toString()]){
+    assert.equal(html.match(/<link rel="icon"/g)?.length,1);
+    assert.match(html,/<link rel="icon" type="image\/svg\+xml" sizes="any" href="\/logo\.svg"/);
+    assert.ok(html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png"'));
+  }
+  for(const [name,type] of [['logo.svg','image/svg+xml'],['apple-touch-icon.png','image/png']]){
     const icon=await onHost('lilaxy.com','/'+name);
     assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),type);
   }
