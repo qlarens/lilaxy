@@ -22,6 +22,13 @@ function validAvatar(avatar){
   return bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217;
 }
 const fail=(status,code)=>Object.assign(Error(code),{status,code});
+function readDisplayName(data){
+  if(data?.displayName===undefined)return;
+  if(typeof data.displayName!=='string')throw fail(400,'name_format');
+  const name=data.displayName.trim();
+  if(name.length>100)throw fail(400,'name_format');
+  return name;
+}
 async function body(req){let size=0;const chunks=[];
   for await(const chunk of req){size+=chunk.length;if(size>16*1024*1024)throw fail(413,'too_large');chunks.push(chunk);}
   try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw fail(400,'invalid_json');}
@@ -107,17 +114,19 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
         const username=typeof data?.username==='string'?data.username.trim().toLowerCase():'';
         if(username&&!usernamePattern.test(username))throw fail(400,'username_format');
         if(!validAvatar(data?.avatar))throw fail(400,'avatar_format');
-        try{await db.updateProfile(user.id,username||null,data.avatar||null);}
+        const displayName=readDisplayName(data);
+        try{await db.updateProfile(user.id,username||null,data.avatar||null,displayName);}
         catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'username_exists');throw error;}
-        return send(200,{user:publicUser({...user,username,avatar:data.avatar})});
+        return send(200,{user:publicUser({...user,username,avatar:data.avatar,display_name:displayName??user.display_name})});
       }
       if(pathname==='/api/auth/account'&&req.method==='PUT'){
         const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
         if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
         if(entry.count>=30||activeAuth>=4)throw fail(429,'rate_limit');
         entry.count++;attempts.set(key,entry);
-        const data=await body(req),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',displayName=typeof data?.displayName==='string'?data.displayName.trim():'',password=data?.password||'';
-        if(!displayName||displayName.length>100)throw fail(400,'name_format');
+        const data=await body(req),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',password=data?.password||'';
+        const displayName=readDisplayName(data);
+        if(displayName==='')throw fail(400,'name_format');
         if(email.length>254||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password&&(password.length<12||password.length>128))throw fail(400,'credentials_format');
         if(typeof data.currentPassword!=='string'||data.currentPassword.length>128)throw fail(400,'invalid_credentials');
         activeAuth++;
@@ -126,7 +135,7 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
           if(!current||!await verifyPassword(data.currentPassword,current.password_hash))throw fail(401,'invalid_credentials');
           try{await db.updateUser(user.id,{email,displayName,passwordHash:password?await passwordHash(password):null},hashToken(token));}
           catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'email_exists');throw error;}
-          return send(200,{user:publicUser({...current,email,display_name:displayName})});
+          return send(200,{user:publicUser({...current,email,display_name:displayName??current.display_name})});
         }finally{activeAuth--;}
       }
       if(pathname==='/api/auth/logout'&&req.method==='POST'){

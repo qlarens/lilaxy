@@ -1,5 +1,5 @@
 import { brandMark } from './brand.js';
-import { openAccount } from './account.js?v=135-preferences';
+import { openAccount } from './account.js?v=135-profile';
 import { languages,readDevicePreferences,publishAccountPreferences,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
 import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
 import { mountProjectDrag } from './project-interactions.js';

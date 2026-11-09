@@ -12,15 +12,21 @@ export async function connectDatabase() {
     health:()=>pool.query('SELECT 1'),
     findUser:async email=>(await pool.query('SELECT u.*,p.username,p.avatar FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.email=?',[email]))[0],
     userById:async id=>(await pool.query('SELECT u.*,p.username,p.avatar FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=?',[id]))[0],
-    updateProfile:async(id,username,avatar)=>{
-      await pool.query('INSERT IGNORE INTO user_profiles(user_id) VALUES(?)',[id]);
-      await pool.query('UPDATE user_profiles SET username=?,avatar=? WHERE user_id=?',[username,avatar,id]);
+    updateProfile:async(id,username,avatar,displayName)=>{
+      const connection=await pool.getConnection();
+      try{
+        await connection.beginTransaction();
+        if(displayName!==undefined)await connection.query('UPDATE users SET display_name=? WHERE id=?',[displayName,id]);
+        await connection.query('INSERT IGNORE INTO user_profiles(user_id) VALUES(?)',[id]);
+        await connection.query('UPDATE user_profiles SET username=?,avatar=? WHERE user_id=?',[username,avatar,id]);
+        await connection.commit();
+      }catch(error){await connection.rollback();throw error;}finally{connection.release();}
     },
     updateUser:async(id,{email,displayName,passwordHash},sessionHash)=>{
       const connection=await pool.getConnection();
       try{
         await connection.beginTransaction();
-        await connection.query('UPDATE users SET email=?,display_name=?,password_hash=COALESCE(?,password_hash) WHERE id=?',[email,displayName,passwordHash||null,id]);
+        await connection.query('UPDATE users SET email=?,display_name=COALESCE(?,display_name),password_hash=COALESCE(?,password_hash) WHERE id=?',[email,displayName??null,passwordHash||null,id]);
         await connection.query('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',[id,sessionHash]);
         await connection.commit();
       }catch(error){await connection.rollback();throw error;}finally{connection.release();}

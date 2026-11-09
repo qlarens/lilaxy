@@ -1,7 +1,7 @@
 import {tourView,mountTour} from './auth-tour.js';
 import { esc,seed,validateState,normalizeBoards,loadState } from './model.js';
 import { openDialog } from './dialogs.js';
-import { translate } from './i18n.js';
+import { translate } from './i18n.js?v=135-profile';
 import { emptyPersonal } from './personal-model.js';
 import { avatarData } from './avatar.js';
 import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js?v=135-preferences';
@@ -135,6 +135,7 @@ export async function openAccount(){
   openDialog({title:text('accountSettings'),subtitle:'@'+user.username,wide:true,t:text,body:`
    <div class="account-section">
     <h3>${text('profile')}</h3>
+    <label>${text('displayName')}<input name="displayName" value="${esc(user.displayName||'')}" maxlength="100" autocomplete="nickname"></label>
     <label>${text('username')}<input name="username" value="${esc(user.username?.startsWith('user-')?'':user.username||'')}"
       maxlength="32" minlength="3" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,31}" autocomplete="username"><small>${text('usernameHint')}</small></label>
     <label>${text('avatar')}<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"></label>
@@ -159,7 +160,7 @@ export async function openAccount(){
     try{
      const file=values.get('avatar');
      const avatar=values.has('removeAvatar')?'':file?.size?await avatarData(file):user.avatar||'';
-     user=(await api('auth/profile','PUT',{username:values.get('username'),avatar})).user;
+     user=(await api('auth/profile','PUT',{displayName:values.get('displayName'),username:values.get('username'),avatar})).user;
      canonical(user);if(form.isConnected&&dialog.open)dialog.close();decorate();
     }catch(error){form.querySelector('.auth-error').textContent=text(error.message);}
     finally{button.disabled=false;}
@@ -176,7 +177,7 @@ export async function openAccount(){
   }).catch(()=>{list.textContent=text('network');});
  }
  function openCredentials(){
-  openDialog({title:text('credentials'),t:text,body:`<label>${text('displayName')}<input name="displayName" value="${esc(user.displayName||user.email.split('@')[0])}" maxlength="100" required autofocus autocomplete="nickname"></label><label>${text('email')}<input type="email" name="email" value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{
+  openDialog({title:text('credentials'),t:text,body:`<label>${text('email')}<input type="email" name="email" autofocus value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{
    const form=dialog.querySelector('form'),button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
    try{user=(await api('auth/account','PUT',Object.fromEntries(values))).user;if(form.isConnected&&dialog.open)openSettings();decorate();}
    catch(error){form.querySelector('.auth-error').textContent=text(error.message);}finally{button.disabled=false;}

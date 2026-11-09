@@ -30,9 +30,17 @@ test('project invitations share one revisioned project without sharing private w
    await db.save(id,seed(),0);
   }
   const ownerState=(await db.workspace(owner)).state,projectId=ownerState.activeProject;
-  await db.updateProfile(guest,'guest_'+guest.slice(0,8),null);
+  const guestHandle='guest_'+guest.slice(0,8),ownerHandle='owner_'+owner.slice(0,8);
+  await db.updateProfile(guest,guestHandle,null,'Гість 🌌');
+  await db.updateProfile(owner,ownerHandle,null,'Owner');
+  await assert.rejects(db.updateProfile(owner,guestHandle,null,'Rejected name'),{code:'ER_DUP_ENTRY'});
+  const unchangedOwner=await db.userById(owner);
+  assert.equal(unchangedOwner.display_name,'Owner');
+  assert.equal(unchangedOwner.username,ownerHandle);
   assert.equal((await db.findPeople(owner,guest+'@test.invalid'))[0].id,guest);
-  assert.equal((await db.findPeople(owner,'guest_'+guest.slice(0,8)))[0].id,guest);
+  const person=(await db.findPeople(owner,guestHandle))[0];
+  assert.equal(person.id,guest);
+  assert.equal(person.displayName,'Гість 🌌');
   await db.invite(owner,projectId,guest);
   await db.invite(owner,projectId,guest);
   assert.equal(Object.keys((await db.workspace(guest)).shared).length,0);

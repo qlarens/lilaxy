@@ -10,10 +10,15 @@ function memoryDatabase(){
  return {health:async()=>{},findUser:async email=>users.get(email),
   addUser:async(id,email,password_hash)=>{if(users.has(email))throw Object.assign(Error(),{code:'ER_DUP_ENTRY'});const user={id,email,password_hash};users.set(email,user);return user;},
   userById:async id=>[...users.values()].find(user=>user.id===id),
+  updateProfile:async(id,username,avatar,displayName)=>{
+   const accounts=[...users.values()],user=accounts.find(candidate=>candidate.id===id);
+   if(username&&accounts.some(candidate=>candidate.id!==id&&candidate.username===username))throw Object.assign(Error(),{code:'ER_DUP_ENTRY'});
+   Object.assign(user,{username,avatar,...(displayName===undefined?{}:{display_name:displayName})});
+  },
   updateUser:async(id,{email,displayName,passwordHash},sessionHash)=>{
    const user=[...users.values()].find(user=>user.id===id);
    if(users.has(email)&&users.get(email)!==user)throw Object.assign(Error(),{code:'ER_DUP_ENTRY'});
-   users.delete(user.email);Object.assign(user,{email,display_name:displayName,...(passwordHash?{password_hash:passwordHash}:{})});users.set(email,user);
+   users.delete(user.email);Object.assign(user,{email,...(displayName===undefined?{}:{display_name:displayName}),...(passwordHash?{password_hash:passwordHash}:{})});users.set(email,user);
    for(const [hash,owner] of sessions)if(owner.id===id&&hash!==sessionHash)sessions.delete(hash);
   },
   addSession:async(hash,id)=>sessions.set(hash,[...users.values()].find(u=>u.id===id)),session:async hash=>sessions.get(hash),logout:async hash=>sessions.delete(hash),
@@ -138,10 +143,6 @@ test('account API isolates users, blocks CSRF, validates data, detects stale rev
 
 test('account cookies keep two sessions isolated and username routes only select signed-in accounts',async t=>{
  const db=memoryDatabase();
- db.updateProfile=async(id,username,avatar)=>{
-  const user=await db.userById(id);
-  Object.assign(user,{username,avatar});
- };
  const origin='https://app.lilaxy.com';
  const api=createApi({db,origin,secure:true,cookieDomain:'lilaxy.com'});
  const server=createServer((req,res)=>api(req,res,new URL(req.url,origin).pathname));
@@ -163,14 +164,25 @@ test('account cookies keep two sessions isolated and username routes only select
  const register=email=>request('auth/register',{method:'POST',data:{email,password:'correct-password-123'}});
  const first=(await register('first@test.invalid')).user;
  const second=(await register('second@test.invalid')).user;
- const save=(id,username,avatar='')=>request('auth/profile',{method:'PUT',id,data:{username,avatar}});
- assert.equal((await save(first.id,' First_User ')).user.username,'first_user');
+ const save=(id,username,avatar='',displayName)=>request('auth/profile',{method:'PUT',id,data:{username,avatar,displayName}});
+ const profile=(await save(first.id,' First_User ','','  Олексій 🌌  ')).user;
+ assert.equal(profile.username,'first_user');
+ assert.equal(profile.displayName,'Олексій 🌌');
+ assert.equal((await save(first.id,'first_user')).user.displayName,profile.displayName);
+ assert.equal((await save(first.id,'first_user','','a'.repeat(101))).status,400);
  assert.equal((await save(second.id,'bad/handle')).status,400);
  assert.equal((await save(second.id,'second_user','data:image/svg+xml;base64,AAAA')).status,400);
- assert.equal((await save(second.id,'second_user')).status,200);
- assert.deepEqual(new Set((await request('auth/accounts')).accounts.map(account=>account.username)),new Set(['first_user','second_user']));
+ assert.equal((await save(second.id,'second_user','',profile.displayName)).status,200);
+ assert.equal((await save(second.id,'first_user','','Name from rejected update')).status,409);
+ const accounts=(await request('auth/accounts')).accounts;
+ assert.deepEqual(new Set(accounts.map(account=>account.username)),new Set(['first_user','second_user']));
+ assert.ok(accounts.every(account=>account.displayName===profile.displayName));
  assert.equal((await request('auth/me',{handle:'first_user'})).user.id,first.id);
  assert.equal((await request('auth/me',{handle:'second_user'})).user.id,second.id);
+ const credentials=await request('auth/account',{method:'PUT',id:second.id,
+  data:{email:'updated@test.invalid',currentPassword:'correct-password-123'}});
+ assert.equal(credentials.status,200);
+ assert.equal(credentials.user.displayName,profile.displayName);
  assert.equal((await request('auth/me',{handle:'unowned'})).status,401);
  await request('auth/logout',{method:'POST',id:first.id,data:{}});
  assert.equal((await request('auth/me',{handle:'first_user'})).status,401);
