@@ -73,6 +73,25 @@ dialog.dialog-wide { width: 720px; }
 .sharing-row + .sharing-row { border-top: 1px solid var(--border); }
 .sharing-row > span { min-width: 0; overflow-wrap: anywhere; }
 .sharing-row small { display: block; margin-top: 4px; color: var(--muted); }
+.sharing-row > .account-identity { flex: 1 1 168px; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; }
+.account-identity-copy { min-width: 0; overflow-wrap: anywhere; }
+.account-list-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--avatar-fill, var(--accent-soft));
+  color: var(--avatar-ink, var(--accent-strong));
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.account-list-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sharing-row .account-current { color: var(--muted); font-size: 11px; }
 .sharing-row > div { display: flex; gap: 8px; flex-wrap: wrap; }
 [data-action="notifications"] { position: relative; }

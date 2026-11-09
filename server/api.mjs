@@ -94,8 +94,8 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
         }finally{activeAuth--;}
       }
       if(pathname==='/api/auth/accounts'&&req.method==='GET'){
-        return send(200,{accounts:(await accounts()).map(({id,email,display_name,username})=>
-          ({id,email,displayName:display_name||'',username:userHandle({id,username})}))});
+        return send(200,{accounts:(await accounts()).map(({id,email,display_name,username,avatar})=>
+          ({id,email,displayName:display_name||'',username:userHandle({id,username}),avatar:avatar||''}))});
       }
       if(pathname==='/api/auth/me'&&req.method==='GET'){
         const handle=req.headers['x-lilaxy-account'];

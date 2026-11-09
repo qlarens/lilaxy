@@ -165,10 +165,11 @@ test('account cookies keep two sessions isolated and username routes only select
  const first=(await register('first@test.invalid')).user;
  const second=(await register('second@test.invalid')).user;
  const save=(id,username,avatar='',displayName)=>request('auth/profile',{method:'PUT',id,data:{username,avatar,displayName}});
- const profile=(await save(first.id,' First_User ','','  Олексій 🌌  ')).user;
+ const jpeg='data:image/jpeg;base64,/9j//9k=';
+ const profile=(await save(first.id,' First_User ',jpeg,'  Олексій 🌌  ')).user;
  assert.equal(profile.username,'first_user');
  assert.equal(profile.displayName,'Олексій 🌌');
- assert.equal((await save(first.id,'first_user')).user.displayName,profile.displayName);
+ assert.equal((await save(first.id,'first_user',jpeg)).user.displayName,profile.displayName);
  assert.equal((await save(first.id,'first_user','','a'.repeat(101))).status,400);
  assert.equal((await save(second.id,'bad/handle')).status,400);
  assert.equal((await save(second.id,'second_user','data:image/svg+xml;base64,AAAA')).status,400);
@@ -177,6 +178,8 @@ test('account cookies keep two sessions isolated and username routes only select
  const accounts=(await request('auth/accounts')).accounts;
  assert.deepEqual(new Set(accounts.map(account=>account.username)),new Set(['first_user','second_user']));
  assert.ok(accounts.every(account=>account.displayName===profile.displayName));
+ assert.equal(accounts.find(account=>account.id===first.id).avatar,jpeg);
+ assert.equal(accounts.find(account=>account.id===second.id).avatar,'');
  assert.equal((await request('auth/me',{handle:'first_user'})).user.id,first.id);
  assert.equal((await request('auth/me',{handle:'second_user'})).user.id,second.id);
  const credentials=await request('auth/account',{method:'PUT',id:second.id,
@@ -187,6 +190,7 @@ test('account cookies keep two sessions isolated and username routes only select
  await request('auth/logout',{method:'POST',id:first.id,data:{}});
  assert.equal((await request('auth/me',{handle:'first_user'})).status,401);
  assert.equal((await request('auth/me',{handle:'second_user'})).user.id,second.id);
+ assert.deepEqual((await request('auth/accounts')).accounts.map(account=>account.id),[second.id]);
 });
 
 test('production accepts sign-in on the workspace subdomain with the old origin settings',async t=>{

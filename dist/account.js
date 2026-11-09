@@ -179,9 +179,19 @@ export async function openAccount(){
   dialog.querySelector('[data-credentials]').onclick=openCredentials;
   dialog.querySelector('[data-logout]').onclick=()=>leave('/',true);
   api('auth/accounts').then(({accounts})=>{
-   list.innerHTML=accounts.map(other=>`<div class="sharing-row"><span><strong>${esc(other.displayName||other.email)}</strong>
-     <small>@${esc(other.username)}</small></span>${other.id===user.id?`<span class="account-current">${text('currentAccount')}</span>`:
-     `<a class="secondary-button" href="${accountPath(other)}">${text('switchAccount')}</a>`}</div>`).join('');
+   list.innerHTML=accounts.map(other=>{
+    const name=other.displayName||other.email;
+    const initial=Array.from(name)[0].toUpperCase();
+    const tones=['violet','blue','teal','rose'];
+    const tone=tones[(parseInt(other.id.at(-1),16)||0)%tones.length];
+    return `<div class="sharing-row"><div class="account-identity">
+      <span class="account-list-avatar" aria-hidden="true" style="--avatar-fill:var(--md-fill-${tone});--avatar-ink:var(--md-ink-${tone})">
+        ${esc(initial)}${other.avatar?`<img src="${esc(other.avatar)}" alt="" decoding="async">`:''}
+      </span><span class="account-identity-copy"><strong>${esc(name)}</strong><small>@${esc(other.username)}</small></span>
+      </div>${other.id===user.id?`<span class="account-current">${text('currentAccount')}</span>`:
+      `<a class="secondary-button" href="${accountPath(other)}">${text('switchAccount')}</a>`}</div>`;
+   }).join('');
+   list.querySelectorAll('img').forEach(image=>image.addEventListener('error',()=>image.remove(),{once:true}));
    list.querySelectorAll('a').forEach(link=>link.onclick=event=>{event.preventDefault();leave(link.getAttribute('href'));});
   }).catch(()=>{list.textContent=text('network');});
  }
