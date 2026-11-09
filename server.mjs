@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { serveStatic } from './server/static.mjs';
 import { createApi } from './server/api.mjs';
 import { connectDatabase } from './server/database.mjs';
+import { createHomeRedirect } from './server/sessions.mjs';
 const production=process.env.NODE_ENV==='production';
 const origin=process.env.APP_ORIGIN||'http://localhost:4173';
 const origins=[origin,...(process.env.APP_ADDITIONAL_ORIGINS||'').split(',').map(value=>value.trim()).filter(Boolean)];
@@ -12,6 +13,7 @@ for(const value of origins){
 }
 const db=await connectDatabase();
 const api=createApi({db,origin,origins,secure:production,cookieDomain:process.env.SESSION_COOKIE_DOMAIN||''});
+const redirectHome=createHomeRedirect({db,secure:production,cookieDomain:process.env.SESSION_COOKIE_DOMAIN||''});
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');
@@ -19,6 +21,7 @@ const server = createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if(pathname.startsWith('/api/'))return await api(req,res,pathname);
+    if(await redirectHome(req,res,pathname))return;
     await serveStatic(req,res,pathname);
   } catch { res.writeHead(404).end('Not found'); }
 });

@@ -23,7 +23,7 @@ export async function serveStatic(req,res,pathname){
     if(host==='app.lilaxy.com'||pathname.startsWith('/@'))res.setHeader('X-Robots-Tag','noindex, nofollow');
     if(pathname==='/register')data=Buffer.from(data.toString().replace('href="https://lilaxy.com/"','href="https://lilaxy.com/register"').replace('<title>Lilaxy — ваше пространство</title>','<title>Создать аккаунт — Lilaxy</title>'));
     const extension=path.extname(target);
-    const headers={'Content-Type':types[extension]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'};
+    const headers={'Content-Type':types[extension]||'application/octet-stream','Cache-Control':res.getHeader('Cache-Control')||'no-cache','X-Content-Type-Options':'nosniff'};
     res.writeHead(200,{...headers,'Content-Length':data.length});
     res.end(req.method==='HEAD'?undefined:data);
   }catch{res.writeHead(404).end('Not found');}

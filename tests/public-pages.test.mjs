@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createServer,request} from 'node:http';
 import {serveStatic} from '../server/static.mjs';
 import {tourView} from '../dist/auth-tour.js';
+import {createHash} from 'node:crypto';
+import {createHomeRedirect} from '../server/sessions.mjs';
 
 test('sitemap URLs and robots are public, have correct media types and canonical pages',async t=>{
   const server=createServer((req,res)=>serveStatic(req,res,new URL(req.url,'http://localhost').pathname));
@@ -55,4 +57,59 @@ test('production hosts separate the interactive landing and username paths',asyn
   assert.match(app.headers.get('x-robots-tag'),/noindex/);
   assert.match(app.body.toString(),/<script type="module" src="\/app\.js(?:\?[^"]*)?"/);
   assert.equal((await onHost('lilaxy.com','/media/lilaxy-tour.webm')).status,404);
+});
+
+test('signed-in visitors go straight to their account while guests see the home page',async t=>{
+  const id='bf56c552-d8ef-4bec-b5ea-188232feef26',token='a'.repeat(64),expired='b'.repeat(64);
+  let user={id,username:'my_workspace'},lookups=0,unavailable=false;
+  const db={async session(hash){
+    lookups++;
+    if(unavailable)throw Error('Offline');
+    return hash===createHash('sha256').update(token).digest('hex')?user:null;
+  }};
+  const redirect=createHomeRedirect({db,secure:true,cookieDomain:'lilaxy.com'});
+  const server=createServer(async(req,res)=>{
+    const pathname=new URL(req.url,'http://localhost').pathname;
+    if(await redirect(req,res,pathname))return;
+    await serveStatic(req,res,pathname);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+  const base='http://127.0.0.1:'+server.address().port;
+  const get=(host,cookie='',path='/',method='GET')=>new Promise((resolve,reject)=>{
+    request(base+path,{method,headers:{Host:host,Cookie:cookie}},response=>{
+      const chunks=[];
+      response.on('data',chunk=>chunks.push(chunk));
+      response.on('end',()=>resolve({status:response.statusCode,headers:response.headers,body:Buffer.concat(chunks).toString()}));
+    }).on('error',reject).end();
+  });
+  const primary='__Secure-lilaxy_session='+token;
+  const account='__Secure-lilaxy_session_'+id+'='+token;
+  for(const host of ['lilaxy.com','www.lilaxy.com']){
+    const guest=await get(host);
+    assert.equal(guest.status,200);
+    assert.match(guest.body,/id="landing-title"/);
+    assert.equal(guest.headers['cache-control'],'no-store');
+    assert.equal(guest.headers.vary,'Cookie');
+    for(const cookie of [primary,account,'__Secure-lilaxy_session='+expired+'; '+account]){
+      const signedIn=await get(host,cookie,'/?lang=uk');
+      assert.equal(signedIn.status,302);
+      assert.equal(signedIn.headers.location,'https://app.lilaxy.com/@my_workspace?lang=uk');
+      assert.equal(signedIn.headers['cache-control'],'no-store');
+    }
+    assert.equal((await get(host,'__Secure-lilaxy_session='+expired)).status,200);
+    const head=await get(host,primary,'/','HEAD');
+    assert.equal(head.status,302);
+    assert.equal(head.body,'');
+  }
+  user={id,username:null};
+  assert.equal((await get('lilaxy.com',primary)).headers.location,'https://app.lilaxy.com/@user-'+id);
+  const before=lookups;
+  assert.equal((await get('app.lilaxy.com',primary)).status,200);
+  assert.equal((await get('lilaxy.com',primary,'/logo.svg')).status,200);
+  assert.equal((await get('localhost',primary)).status,200);
+  assert.equal((await get('lilaxy.com.evil.test',primary)).status,200);
+  assert.equal((await get('lilaxy.com','__Secure-lilaxy_session=fake')).status,200);
+  assert.equal(lookups,before);
+  unavailable=true;
+  assert.equal((await get('lilaxy.com',primary)).status,200);
 });

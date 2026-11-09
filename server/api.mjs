@@ -1,6 +1,7 @@
 import { randomBytes,randomUUID,createHash,scrypt,timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { validateState } from '../dist/model.js';
+import { readSessionAccounts,sessionCookieName,userHandle } from './sessions.mjs';
 const derive=promisify(scrypt),hashToken=value=>createHash('sha256').update(value).digest('hex');
 export async function passwordHash(password,salt=randomBytes(16).toString('hex')){
   const key=await derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});return `${salt}:${key.toString('hex')}`;
@@ -12,7 +13,6 @@ export async function verifyPassword(password,stored){
 const dummyHash=await passwordHash('invalid credentials');
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const usernamePattern=/^[a-z0-9][a-z0-9_]{2,31}$/;
-const userHandle=user=>user.username||'user-'+user.id;
 const publicUser=user=>({id:user.id,email:user.email,displayName:user.display_name||'',
   ...('username' in user?{username:userHandle(user),avatar:user.avatar||''}:{})});
 function validAvatar(avatar){
@@ -44,7 +44,7 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
       if(url.protocol!=='https:'||!(url.hostname===cookieDomain||url.hostname.endsWith('.'+cookieDomain)))throw Error('Session cookie domain must cover every application origin');
     }
   }
-  const cookieName=secure?(cookieDomain?'__Secure-lilaxy_session':'__Host-lilaxy_session'):'lilaxy_session',attempts=new Map();let activeAuth=0;
+  const cookieName=sessionCookieName(secure,cookieDomain),attempts=new Map();let activeAuth=0;
   const cookie=(token,age,name=cookieName)=>`${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}${cookieDomain?'; Domain='+cookieDomain:''}`;
   const sessionCookies=(token,age)=>cookieDomain?[cookie(token,age),'__Host-lilaxy_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure']:cookie(token,age);
   const accountCookie=id=>cookieName+'_'+id;
@@ -55,8 +55,7 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
     const accountIds=[...cookies.keys()].filter(name=>name.startsWith(cookieName+'_'))
       .map(name=>name.slice(cookieName.length+1)).filter(id=>uuid.test(id)).slice(0,8);
     async function accounts(){
-      const results=await Promise.all([session(cookies.get(cookieName)),...accountIds.map(id=>session(cookies.get(accountCookie(id))))]);
-      return [...new Map(results.filter(Boolean).map(user=>[user.id,user])).values()];
+      return readSessionAccounts(req,db,cookieName);
     }
     const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
     try{
