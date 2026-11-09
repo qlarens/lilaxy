@@ -15,9 +15,50 @@ test('MariaDB schema, Unicode JSON, sessions and concurrent compare-and-swap per
   assert.equal((await db.findUser('updated-'+email)).id,id);
   await db.updateUser(id,{email:'updated-'+email,displayName:'Other',passwordHash:null},token);
   assert.equal((await db.userById(id)).password_hash,'updated-hash');
-  const state=seed();state.projects[0].name='Проверка 🌌';assert.equal(await db.save(id,state,0),1);
-  const results=await Promise.all([db.save(id,state,1),db.save(id,state,1)]);assert.deepEqual(results.sort(),[2,null].sort());
+  const state=seed();state.projects[0].name='Проверка 🌌';assert.equal((await db.save(id,state,0)).revision,1);
+  const results=await Promise.all([db.save(id,state,1),db.save(id,state,1)]);assert.deepEqual(results.map(result=>result?.revision??null).sort(),[2,null].sort());
   const other=await connectDatabase();try{assert.deepEqual((await other.workspace(id)).state,state);}finally{await other.close();}
   await db.logout(token);assert.equal(await db.session(token),undefined);
+ }finally{await db.close();}
+});
+
+test('project invitations share one revisioned project without sharing private workspaces',{skip:!process.env.TEST_MARIADB},async()=>{
+ const db=await connectDatabase(),owner=randomUUID(),guest=randomUUID(),stranger=randomUUID();
+ try{
+  for(const id of [owner,guest,stranger]){
+   await db.addUser(id,id+'@test.invalid','test-hash');
+   await db.save(id,seed(),0);
+  }
+  const ownerState=(await db.workspace(owner)).state,projectId=ownerState.activeProject;
+  await db.updateProfile(guest,'guest_'+guest.slice(0,8),null);
+  assert.equal((await db.findPeople(owner,guest+'@test.invalid'))[0].id,guest);
+  assert.equal((await db.findPeople(owner,'guest_'+guest.slice(0,8)))[0].id,guest);
+  await db.invite(owner,projectId,guest);
+  await db.invite(owner,projectId,guest);
+  assert.equal(Object.keys((await db.workspace(guest)).shared).length,0);
+  const inbox=await db.notifications(guest);
+  assert.equal(inbox.length,1);
+  assert.deepEqual(await db.notifications(stranger),[]);
+  await assert.rejects(db.respond(stranger,inbox[0].id,true),{status:404});
+  await db.respond(guest,inbox[0].id,false);
+  assert.deepEqual(await db.notifications(guest),[]);
+  await db.invite(owner,projectId,guest);
+  await db.respond(guest,inbox[0].id,true);
+  const guestWorkspace=await db.workspace(guest),guestProject=Object.keys(guestWorkspace.shared)[0];
+  assert.equal(guestWorkspace.shared[guestProject].owner,false);
+  assert.equal(guestWorkspace.state.projects.length,3);
+  const edit=guestWorkspace.state.projects.find(project=>project.id===guestProject);
+  edit.name='Updated by guest';
+  await db.save(guest,guestWorkspace.state,guestWorkspace.revision,{[guestProject]:1},[guestProject]);
+  const refreshed=await db.workspace(owner);
+  assert.equal(refreshed.state.projects.find(project=>project.id===projectId).name,'Updated by guest');
+  assert.equal(refreshed.shared[projectId].revision,2);
+  assert.equal(Object.keys((await db.workspace(stranger)).shared).length,0);
+  await assert.rejects(db.save(owner,ownerState,1,{[projectId]:1},[projectId]),{status:409});
+  const next=refreshed.state;
+  next.projects=next.projects.filter(project=>project.id!==projectId);
+  next.activeProject=next.projects[0].id;
+  await db.save(owner,next,refreshed.revision,{[projectId]:2},[projectId]);
+  assert.equal(Object.keys((await db.workspace(guest)).shared).length,0);
  }finally{await db.close();}
 });

@@ -9,13 +9,16 @@ import { mountCalendarClock, mountCalendarGrid } from './calendar-grid.js';
 
 export function personalWorkspace({ state, t, mutate, confirm, redraw, notify }) {
   const initialDate = today();
+  const compactCalendar = () => globalThis.matchMedia?.('(max-width:760px)').matches;
   const ui = { plansDate: initialDate, calendarDate: initialDate, calendarMode: 'week', month: initialDate.slice(0, 7), jobId: '' };
   const data = () => state().personal ?? emptyPersonal();
   const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
   const weather = mountWeather(t);
-  let stopCalendarClock, stopCalendarGrid;
+  let stopCalendarClock, stopCalendarGrid, previousView;
 
   function render(container, view) {
+    if (view === 'personalCalendar' && view !== previousView && compactCalendar()) ui.calendarMode = 'month';
+    previousView = view;
     stopCalendarClock?.();
     stopCalendarGrid?.();
     stopCalendarGrid = undefined;
@@ -185,7 +188,10 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
         if (validDate(next)) ui.plansDate = next;
         break;
       }
-      case 'calendar-select': ui.calendarDate = date; break;
+      case 'calendar-select':
+        ui.calendarDate = date;
+        if (compactCalendar()) ui.calendarMode = 'day';
+        break;
       case 'calendar-day':
         if (ui.calendarMode === 'day') return;
         ui.calendarDate = date;

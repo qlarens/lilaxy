@@ -28,7 +28,7 @@ export function periodNav(prefix, t) {
 export function personalShell(ui, t, button) {
   return `<main class="main life-main"><header class="topbar">${button('sidebar', 'panel', t('sidebar'))}
     <div class="breadcrumb"><span class="breadcrumb-dot"></span><span>${t('personalLife')}</span>${icon('chevron')}<span>${t(ui.view)}</span></div>
-    <div class="topbar-right"><span class="save-state ${ui.storageError ? 'error' : ''}" title="${t(ui.storageError ? 'storageError' : 'localOnly')}"><i></i>${t(ui.storageError ? 'storageError' : 'local')}</span>${button('settings', 'more', t('settings'))}</div>
+    <div class="topbar-right"><span class="save-state ${ui.storageError ? 'error' : ''}" title="${t(ui.storageError ? 'storageError' : 'localOnly')}"><i></i>${t(ui.storageError ? 'storageError' : 'local')}</span>${button('notifications', 'bell', t('notifications'))}${button('settings', 'more', t('settings'))}</div>
     </header><div id="view" class="life-scroll ${ui.view === 'personalCalendar' ? 'life-calendar-scroll' : ''}"></div><div id="popover"></div></main>`;
 }
 
@@ -121,7 +121,6 @@ export function calendarView(events, date, mode, lang, t) {
         </select></label>
       </div>
       <div class="life-calendar-heading"><h2>${esc(periodTitle)}</h2>
-        ${mode === 'month' ? '' : `<small class="life-time-hint">${t('calendarDragHint')}</small>`}
         ${dateField('calendar-date', date, `data-life-value="calendar-date" aria-label="${t('date')}"`)}</div>
       ${calendarGrid}</section>
     ${mode === 'month' ? panel('calendar', esc(dateLabel(date, lang)), lifeIcon('event', 'plus', t('newEvent'), `data-date="${date}"`), agenda(dayEvents(events, date), date, t)) : ''}

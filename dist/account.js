@@ -1,8 +1,12 @@
 import {tourView,mountTour} from './auth-tour.js';
-import { esc,seed,validateState,normalizeBoards } from './model.js';
+import { esc,seed,validateState,normalizeBoards,loadState } from './model.js';
 import { openDialog } from './dialogs.js';
 import { translate } from './i18n.js';
 import { emptyPersonal } from './personal-model.js';
+import { avatarData } from './avatar.js';
+import { languages,preferredLanguage,showCookies } from './preferences.js';
+import { collaborationDialogs } from './sharing.js';
+import { workspaceSync } from './workspace-sync.js';
 const copy={
  ru:{login:'Войти',register:'Создать аккаунт',email:'Электронная почта',password:'Пароль',welcome:'Ваши проекты всегда с вами',hint:'Проекты, заметки и личные записи сохраняются в вашем аккаунте.',network:'Сервер недоступен. Попробуйте ещё раз.',invalid_credentials:'Неверная почта или пароль.',credentials_format:'Укажите почту и пароль от 12 до 128 символов.',email_exists:'Эта почта уже зарегистрирована. Войдите в аккаунт.',rate_limit:'Слишком много попыток. Повторите через 15 минут.',logout:'Выйти',saved:'Сохранено в аккаунте',saving:'Сохранение…',offline:'Нет связи — изменения ожидают отправки',conflict:'Данные изменились в другой вкладке. Скачайте свои изменения, затем загрузите актуальные данные.',expired:'Сессия закончилась. Скачайте изменения и войдите снова.',download:'Скачать изменения',reload:'Загрузить с сервера',migration:'В этом браузере есть прежние локальные данные. Перенести их в новый аккаунт?',import:'Перенести данные',fresh:'Начать с чистого пространства',project:'Мой проект',pending:'Есть неотправленные изменения. Дождитесь сохранения или скачайте их.',retry:'Повторить'},
  en:{login:'Sign in',register:'Create account',email:'Email',password:'Password',welcome:'Your projects, wherever you are',hint:'Projects, notes and personal records are saved in your account.',network:'Server unavailable. Please try again.',invalid_credentials:'Incorrect email or password.',credentials_format:'Enter an email and a password of 12–128 characters.',email_exists:'Email already registered. Please sign in.',rate_limit:'Too many attempts. Try again in 15 minutes.',logout:'Sign out',saved:'Saved to account',saving:'Saving…',offline:'Offline — changes waiting to sync',conflict:'Data changed in another tab. Download your edits, then load the latest data.',expired:'Session expired. Download your edits and sign in again.',download:'Download changes',reload:'Load from server',migration:'This browser has local data. Move it to your new account?',import:'Move local data',fresh:'Start fresh',project:'My project',pending:'Changes have not synced. Wait for saving or download them.',retry:'Retry'},
@@ -14,25 +18,39 @@ const accountCopy={
  en:{accountSettings:'Account settings',displayName:'Display name',currentPassword:'Current password',newPassword:'New password',passwordHint:'Leave blank to keep your current password.',name_format:'Enter a name of up to 100 characters.',language:'Language',save:'Save',cancel:'Cancel',close:'Close'}
 };
 for(const language of Object.keys(copy))Object.assign(copy[language],accountCopy[language]);
-let lang='ru',expectedUser;try{lang=localStorage.getItem('lilaxy.auth.lang')||'ru';}catch{}if(!copy[lang])lang='ru';
-const text=key=>copy[lang][key]||copy.ru[key]||copy[lang].network;
-async function api(url,method='GET',data){
- const response=await fetch('/api/'+url,{method,credentials:'same-origin',signal:AbortSignal.timeout(20000),headers:{...(data?{'Content-Type':'application/json'}:{}),...(expectedUser?{'X-Lilaxy-User':expectedUser}:{})},body:data?JSON.stringify(data):undefined});
- const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});return result;
+const requested=new URLSearchParams(location.search).get('lang');
+let lang=preferredLanguage(requested),expectedUser;
+const authTheme=matchMedia('(prefers-color-scheme: dark)');
+const applyAuthTheme=()=>{if(!expectedUser)document.documentElement.dataset.theme=authTheme.matches?'dark':'light';};
+try{if(!requested)lang=preferredLanguage(localStorage.getItem('lilaxy.auth.lang'));}catch{}
+applyAuthTheme();authTheme.addEventListener('change',applyAuthTheme);showCookies(lang);
+const text=key=>copy[lang][key]||copy.ru[key]||translate(lang,key);
+const accountPath=user=>'/@'+encodeURIComponent(user.username||'user-'+user.id);
+const currentHandle=()=>location.pathname.startsWith('/@')?decodeURIComponent(location.pathname.slice(2)).toLowerCase():'';
+const canonical=user=>history.replaceState(null,'',accountPath(user));
+const home=['lilaxy.com','www.lilaxy.com','app.lilaxy.com'].includes(location.hostname)?'https://lilaxy.com/':'/welcome';
+async function api(url,method='GET',data,headers={}){
+ const response=await fetch('/api/'+url,{method,credentials:'same-origin',signal:AbortSignal.timeout(20000),headers:{...(data?{'Content-Type':'application/json'}:{}),...(expectedUser?{'X-Lilaxy-User':expectedUser}:{}),...headers},body:data?JSON.stringify(data):undefined});
+ if(response.status===304)return null;
+ const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
+ if(url==='workspace'&&method==='GET')result.etag=response.headers.get('etag');
+ return result;
 }
 async function signIn(){
+ const adding=new URLSearchParams(location.search).has('add');
+ const {accounts}=await api('auth/accounts').catch(()=>({accounts:[]}));
  return new Promise(resolve=>{
   let mode=location.pathname==='/register'?'register':'login';
   const onHistory=()=>{mode=location.pathname==='/register'?'register':'login';draw();};
   addEventListener('popstate',onHistory);
-  const finish=user=>{removeEventListener('popstate',onHistory);if(location.pathname==='/register')history.replaceState(null,'','/');resolve(user);};
+  const finish=user=>{removeEventListener('popstate',onHistory);canonical(user);resolve(user);};
   function draw(values={}){
-   document.querySelector('#app').innerHTML=`<main class="auth-page auth-page-showcase"><div class="auth-layout auth-showcase-layout"><section class="auth-card"><a class="auth-brand" href="/">Lilaxy</a><h1 class="auth-title">${text(mode==='register'?'register':'welcome')}</h1><p>${text('hint')}</p><details class="auth-languages"><summary aria-label="${text('language')}">${lang==='uk'?'UA':lang.toUpperCase()}</summary><div class="auth-language-list">${[['ru','Русский'],['uk','Українська'],['en','English']].map(([l,name])=>`<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${lang===l}">${name}</button>`).join('')}</div></details><form><label>${text('email')}<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>${text('password')}<input type="password" name="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="12" maxlength="128" required></label><p class="auth-error" role="alert"></p><button class="primary-button" type="submit">${text(mode)}</button></form><a class="auth-switch" href="${mode==='login'?'/register':'/'}">${text(mode==='login'?'register':'login')}</a></section>${tourView(lang)}</div></main>`;
+   document.querySelector('#app').innerHTML=`<main class="auth-page auth-page-showcase"><div class="auth-layout auth-showcase-layout"><section class="auth-card"><a class="auth-brand" href="${home}">Lilaxy</a><h1 class="auth-title">${text(mode==='register'?'register':'welcome')}</h1><p>${text('hint')}</p><details class="auth-languages"><summary aria-label="${text('language')}">${lang==='uk'?'UA':lang.toUpperCase()}</summary><div class="auth-language-list">${languages.map(([l,name])=>`<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${lang===l}">${name}</button>`).join('')}</div></details><form><label>${text('email')}<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>${text('password')}<input type="password" name="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="12" maxlength="128" required></label><p class="auth-error" role="alert"></p><button class="primary-button" type="submit">${text(mode)}</button></form><a class="auth-switch" href="${mode==='login'?'/register':'/'}">${text(mode==='login'?'register':'login')}</a>${accounts.length ? `<nav class="auth-accounts" aria-label="${text('accounts')}">${accounts.map(user=>`<a href="${accountPath(user)}">${esc(user.displayName||user.email)}</a>`).join('')}</nav>` : ''} </section>${tourView(lang)}</div></main>`;
    document.querySelectorAll('[data-lang]').forEach(el=>el.onclick=()=>{const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));lang=el.dataset.lang;try{localStorage.setItem('lilaxy.auth.lang',lang);}catch{}draw(values);});
    for(const [name,value] of Object.entries(values))document.querySelector('.auth-card [name="'+name+'"]').value=value;
-   document.documentElement.lang=lang;
+   document.documentElement.lang=lang;showCookies(lang);
    document.querySelector('.auth-languages').addEventListener('keydown',event=>{if(event.key==='Escape')event.currentTarget.open=false;});
-   document.querySelector('.auth-switch').onclick=event=>{event.preventDefault();const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));mode=mode==='login'?'register':'login';history.pushState(null,'',mode==='register'?'/register':'/');draw(values);document.querySelector('.auth-title').focus();};
+   document.querySelector('.auth-switch').onclick=event=>{event.preventDefault();const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));mode=mode==='login'?'register':'login';history.pushState(null,'',(mode==='register'?'/register':'/')+(adding?'?add=1':''));draw(values);document.querySelector('.auth-title').focus();};
    mountTour(document.querySelector('.auth-tour'),lang);
    document.querySelector('.auth-title').tabIndex=-1;
    document.title=mode==='register'?text('register')+' — Lilaxy':'Lilaxy — '+text('welcome');
@@ -44,7 +62,7 @@ async function signIn(){
   }draw();
  });
 }
-function fresh(){const state=seed();state.lang=lang;state.personal=emptyPersonal();state.projects=state.projects.slice(0,1);const p=state.projects[0];p.name=text('project');p.description='';p.nodes=[];p.edges=[];p.releases=[];return normalizeBoards(state);}
+function fresh(){const state=seed();state.lang=lang;state.theme='system';state.personal=emptyPersonal();state.projects=state.projects.slice(0,1);const p=state.projects[0];p.name=text('project');p.description='';p.nodes=[];p.edges=[];p.releases=[];return normalizeBoards(state);}
 async function initialState(){
  let previous;try{previous=JSON.parse(localStorage.getItem('dash.workspace.v1'));if(!validateState(previous))previous=null;}catch{}
  if(!previous)return fresh();
@@ -55,49 +73,131 @@ async function initialState(){
 }
 export async function openAccount(){
  let user;
- for(;;){try{({user}=await api('auth/me'));break;}catch(error){if(error.status===401){user=await signIn();break;}
+ for(;;){try{if(new URLSearchParams(location.search).has('add')){user=await signIn();break;}({user}=await api('auth/me','GET',undefined,{'X-Lilaxy-Account':currentHandle()}));break;}catch(error){if(error.status===401){user=await signIn();break;}
   await new Promise(resolve=>{document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><h1>Lilaxy</h1><p>${text('network')}</p><button>${text('retry')}</button></section></main>`;document.querySelector('.auth-card button').onclick=resolve;});}}
- expectedUser=user.id;
+ expectedUser=user.id;canonical(user);
  let remote;
  for(;;){try{remote=await api('workspace');break;}catch{await new Promise(resolve=>{document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><p>${text('network')}</p><button>${text('retry')}</button></section></main>`;document.querySelector('.auth-card button').onclick=resolve;});}}
  const key='lilaxy.pending.'+user.id;
- let pending=null;try{pending=JSON.parse(localStorage.getItem(key));if(pending&&!validateState(pending.state))pending=null;}catch{}
- let revision=remote.revision,blocked=pending&&pending.revision!==revision?'conflict':null;
- let state=pending?.state||remote.state||await initialState();lang=state.lang;
- let queued=pending?JSON.stringify(state):null,timer,busy=false,status=blocked||'saved';
- function download(){const url=URL.createObjectURL(new Blob([queued||JSON.stringify(state)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='lilaxy-unsynced.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ let pending=null;try{pending=JSON.parse(localStorage.getItem(key));if(pending&&(!validateState(pending.state)||pending.known&&!Array.isArray(pending.known)))pending=null;}catch{}
+
+ const readState=value=>loadState({getItem:()=>JSON.stringify(value)});
+ const normalize=value=>readState(value).state;
+ const loaded=remote.state?readState(remote.state):null;
+ if(loaded)remote.state=loaded.state;
+ const state=pending?normalize(pending.state):remote.state||await initialState();
+ lang=state.lang;
+ let status='saved';
+ const sync=workspaceSync({api,remote,pending,state,key,normalize,onStatus(value){status=value;decorate();}});
+ function download(){
+  const snapshot=sync.queued();
+  if(!snapshot)return;
+  const url=URL.createObjectURL(new Blob([snapshot],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='lilaxy-unsynced.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ async function leave(path,logout=false){
+  try{
+   await sync.prepare();
+   if(logout)await api('auth/logout','POST',{});
+   location.assign(path);
+  }catch(error){alert(text(error.message));}
+ }
  function decorate(){
   document.querySelectorAll('.save-state').forEach(el=>{el.textContent=text(status);el.title=text(status);el.classList.toggle('error',!['saved','saving'].includes(status));});
   const row=document.querySelector('.user-row');
-  if(row){row.querySelector('.user-copy strong').textContent=user.displayName||user.email;const avatar=row.querySelector('.user-avatar');avatar.textContent=Array.from(user.displayName||user.email)[0].toUpperCase();avatar.title=text('accountSettings');avatar.setAttribute('aria-label',text('accountSettings'));avatar.setAttribute('aria-haspopup','dialog');row.querySelector('.user-copy span').textContent=text(status);
-   if(!row.querySelector('[data-account-logout]')){const button=document.createElement('button');button.type='button';button.dataset.accountLogout='';button.className='account-logout';button.textContent=text('logout');button.onclick=async()=>{if(queued||busy){alert(text('pending'));download();return;}try{await api('auth/logout','POST',{});localStorage.removeItem(key);location.reload();}catch{alert(text('network'));}};row.append(button);}}
+
+  if(row){
+   row.querySelector('.user-copy strong').textContent=user.displayName||user.email;
+   const avatar=row.querySelector('.user-avatar');
+   if(user.avatar){
+    let image=avatar.querySelector('img');
+    if(!image){image=document.createElement('img');image.alt='';avatar.replaceChildren(image);}
+    if(image.getAttribute('src')!==user.avatar)image.src=user.avatar;
+   }else avatar.textContent=Array.from(user.displayName||user.email)[0].toUpperCase();
+   avatar.title=text('accountSettings');avatar.setAttribute('aria-label',text('accountSettings'));
+   avatar.setAttribute('aria-haspopup','dialog');row.querySelector('.user-copy span').textContent=text(status);
+  }
+  showCookies(lang);
   let banner=document.querySelector('#account-status');
   if(!['saved','saving'].includes(status)){
    if(!banner){banner=document.createElement('div');banner.id='account-status';banner.className='account-banner';banner.setAttribute('role','status');document.body.append(banner);}
-   banner.innerHTML=`<span>${esc(text(status))}</span><button data-download>${text('download')}</button>${blocked?`<button data-reload>${text('reload')}</button>`:''}`;
+   banner.innerHTML=`<span>${esc(text(status))}</span><button data-download>${text('download')}</button>${['conflict','expired'].includes(status)?`<button data-reload>${text('reload')}</button>`:''}`;
    banner.querySelector('[data-download]').onclick=download;
-   const reload=banner.querySelector('[data-reload]');if(reload)reload.onclick=()=>{download();localStorage.removeItem(key);queued=null;location.reload();};
+   const reload=banner.querySelector('[data-reload]');if(reload)reload.onclick=()=>{download();sync.discard();location.reload();};
   }else banner?.remove();
  }
- async function flush(){
-  if(busy||blocked||!queued)return;busy=true;status='saving';decorate();const snapshot=queued;
-  try{const result=await api('workspace','PUT',{state:JSON.parse(snapshot),revision});revision=result.revision;
-   if(queued===snapshot){queued=null;localStorage.removeItem(key);}else localStorage.setItem(key,JSON.stringify({state:JSON.parse(queued),revision}));status=queued?'saving':'saved';
-  }catch(error){if(error.status===409)blocked='conflict';if(error.status===401)blocked='expired';status=blocked||'offline';}
-  finally{busy=false;decorate();if(queued&&!blocked)timer=setTimeout(flush,3000);}
- }
  function openSettings(){
-  openDialog({title:text('accountSettings'),t:key=>copy[lang][key]||translate(lang,key),body:`<label>${text('displayName')}<input name="displayName" value="${esc(user.displayName||user.email.split('@')[0])}" maxlength="100" required autofocus autocomplete="nickname"></label><label>${text('email')}<input type="email" name="email" value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{
-   const button=dialog.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
-   try{const result=await api('auth/account','PUT',Object.fromEntries(values));user=result.user;dialog.close();decorate();}
-   catch(error){dialog.querySelector('.auth-error').textContent=text(error.message);}finally{button.disabled=false;}
+  openDialog({title:text('accountSettings'),subtitle:'@'+user.username,wide:true,t:text,body:`
+   <div class="account-section">
+    <h3>${text('profile')}</h3>
+    <label>${text('username')}<input name="username" value="${esc(user.username?.startsWith('user-')?'':user.username||'')}"
+      maxlength="32" minlength="3" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,31}" autocomplete="username"><small>${text('usernameHint')}</small></label>
+    <label>${text('avatar')}<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"></label>
+    ${user.avatar?`<label class="account-remove"><input type="checkbox" name="removeAvatar">${text('removeAvatar')}</label>`:''}
+    <p class="auth-error" role="alert"></p>
+   </div>
+   <div class="account-section">
+    <h3>${text('accounts')}</h3>
+    <div class="sharing-list" data-accounts aria-live="polite">${text('loading')}</div>
+    <div class="account-actions"><button type="button" class="secondary-button" data-add-account>${text('addAccount')}</button>
+    <button type="button" class="secondary-button" data-credentials>${text('credentials')}</button>
+    <button type="button" class="secondary-button" data-logout>${text('logout')}</button></div>
+   </div>
+   <div class="account-section">
+    <h3>${text('backups')}</h3>
+    <div class="account-actions"><button type="button" class="secondary-button" data-action="export">${text('export')}</button>
+    <button type="button" class="secondary-button" data-action="import">${text('import')}</button></div>
+   </div>`,
+   onSubmit:async(values,dialog)=>{
+    const form=dialog.querySelector('form'),button=form.querySelector('[type=submit]');if(button.disabled)return;
+    button.disabled=true;
+    try{
+     const file=values.get('avatar');
+     const avatar=values.has('removeAvatar')?'':file?.size?await avatarData(file):user.avatar||'';
+     user=(await api('auth/profile','PUT',{username:values.get('username'),avatar})).user;
+     canonical(user);if(form.isConnected&&dialog.open)dialog.close();decorate();
+    }catch(error){form.querySelector('.auth-error').textContent=text(error.message);}
+    finally{button.disabled=false;}
+   }});
+  const dialog=document.querySelector('#editor'),list=dialog.querySelector('[data-accounts]');
+  dialog.querySelector('[data-add-account]').onclick=()=>leave('/?add=1');
+  dialog.querySelector('[data-credentials]').onclick=openCredentials;
+  dialog.querySelector('[data-logout]').onclick=()=>leave('/',true);
+  api('auth/accounts').then(({accounts})=>{
+   list.innerHTML=accounts.map(other=>`<div class="sharing-row"><span><strong>${esc(other.displayName||other.email)}</strong>
+     <small>@${esc(other.username)}</small></span>${other.id===user.id?`<span>${text('currentAccount')}</span>`:
+     `<a class="secondary-button" href="${accountPath(other)}">${text('switchAccount')}</a>`}</div>`).join('');
+   list.querySelectorAll('a').forEach(link=>link.onclick=event=>{event.preventDefault();leave(link.getAttribute('href'));});
+  }).catch(()=>{list.textContent=text('network');});
+ }
+ function openCredentials(){
+  openDialog({title:text('credentials'),t:text,body:`<label>${text('displayName')}<input name="displayName" value="${esc(user.displayName||user.email.split('@')[0])}" maxlength="100" required autofocus autocomplete="nickname"></label><label>${text('email')}<input type="email" name="email" value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{
+   const form=dialog.querySelector('form'),button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
+   try{user=(await api('auth/account','PUT',Object.fromEntries(values))).user;if(form.isConnected&&dialog.open)openSettings();decorate();}
+   catch(error){form.querySelector('.auth-error').textContent=text(error.message);}finally{button.disabled=false;}
   }});
  }
- function save(next){state=next;lang=state.lang;queued=JSON.stringify(state);try{localStorage.setItem(key,JSON.stringify({state,revision}));}catch{}status=blocked||'saving';clearTimeout(timer);timer=setTimeout(flush,500);decorate();}
- addEventListener('beforeunload',event=>{if(queued||busy){event.preventDefault();event.returnValue='';}});
- addEventListener('online',()=>flush());
- const observer=new MutationObserver(()=>{observer.disconnect();decorate();observer.observe(document.querySelector('#app'),{childList:true,subtree:true});});
- observer.observe(document.querySelector('#app'),{childList:true,subtree:true});
- if(!remote.state&&!pending)save(state);else if(pending&&!blocked)timer=setTimeout(flush,500);
- return {state,save,decorate,openSettings};
+ function start(update,ready){
+  sync.start(value=>{lang=value.lang;update(value);},ready);
+  let fetching=false, count=0;
+  const mark=()=>{
+   document.querySelectorAll('[data-action="notifications"]').forEach(button=>{
+    button.classList.toggle('has-notifications',count>0);
+    button.setAttribute('aria-label',count?text('notifications')+' ('+count+')':text('notifications'));
+   });
+  };
+  async function refreshNotifications(){
+   if(document.hidden||fetching)return;
+   fetching=true;
+   try{count=(await api('notifications')).notifications.length;mark();}catch{}finally{fetching=false;}
+  }
+  setInterval(refreshNotifications,12000);
+  refreshNotifications();
+  const dialogs=collaborationDialogs({api,t:text,prepare:sync.prepare,
+    refresh:async force=>{await sync.refresh(force);refreshNotifications();}});
+  return {...dialogs,mark};
+ }
+ function save(next){lang=next.lang;sync.save(next);}
+ return {state,loadError:!!loaded?.error,save,decorate,openSettings,start,shared:sync.shared};
 }

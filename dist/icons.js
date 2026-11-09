@@ -1,4 +1,5 @@
 const paths = {
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
   heart:'<path d="M20.6 5.4a5.2 5.2 0 0 0-7.4 0L12 6.6l-1.2-1.2a5.2 5.2 0 0 0-7.4 7.4l1.2 1.2L12 21l7.4-7 1.2-1.2a5.2 5.2 0 0 0 0-7.4Z"/>',

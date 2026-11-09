@@ -162,7 +162,7 @@ test('only the ending segment of a timed calendar event has a resize handle', ()
 test('dragging previews and commits one snapped range when creating or resizing an event', t => {
   const preview = { style: { setProperty() {} }, setAttribute() {}, remove() {} };
   const restore = Object.keys({ document: 0, requestAnimationFrame: 0, cancelAnimationFrame: 0 }).map(key => [key, globalThis[key]]);
-  globalThis.document = { createElement: () => preview };
+  globalThis.document = Object.assign(new EventTarget(), { createElement: () => preview });
   globalThis.requestAnimationFrame = () => 1;
   globalThis.cancelAnimationFrame = () => {};
   t.after(() => {
@@ -171,10 +171,11 @@ test('dragging previews and commits one snapped range when creating or resizing 
       else globalThis[key] = previous;
     }
   });
+  let previews = 0;
   const column = {
     offsetHeight: 1440, dataset: { timeDate: '2026-11-06' },
     getBoundingClientRect: () => ({ top: 0, height: 1440 }),
-    append() {}, setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}
+    append() {previews++;}, setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}
   };
   const slot = { parentElement: column, focus() {} };
   const handlers = {};
@@ -192,7 +193,9 @@ test('dragging previews and commits one snapped range when creating or resizing 
   });
 
   pointer('pointerdown', 550);
+  assert.equal(previews, 0);
   pointer('pointermove', 632);
+  assert.equal(previews, 1);
   assert.equal(preview.textContent, '09:00 – 10:30');
   pointer('pointerup', 632);
   pointer('lostpointercapture');

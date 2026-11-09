@@ -1,7 +1,7 @@
 import { releaseDropTarget } from './release-interactions.js';
 
-export function mountProjectDrag(container, onMove) {
-  const listeners = [], screen = container.closest('.content-scroll');
+export function mountProjectDrag(container, onMove, layout = 'grid') {
+  const listeners = [], screen = container.closest('.content-scroll') || container;
   let source, insertion, point, frame, allowed = false, suppressUntil = 0;
   const cards = () => [...container.querySelectorAll('[data-project-id]')];
   const markers = () => cards().forEach(card => card.classList.remove('project-drop-before', 'project-drop-after'));
@@ -10,7 +10,7 @@ export function mountProjectDrag(container, onMove) {
     const hit = container.ownerDocument.elementFromPoint(point.x, point.y)?.closest('[data-project-id]');
     if (!hit || !container.contains(hit) || hit === source || hit.dataset.pinned !== source.dataset.pinned) return;
     insertion = releaseDropTarget(cards().filter(card => card !== source && card.dataset.pinned === source.dataset.pinned)
-      .map(card => ({ id: card.dataset.projectId, rect: card.getBoundingClientRect() })), point, 'grid');
+      .map(card => ({ id: card.dataset.projectId, rect: card.getBoundingClientRect() })), point, layout);
     const target = cards().find(card => card.dataset.projectId === insertion?.targetId);
     target?.classList.add(insertion.after ? 'project-drop-after' : 'project-drop-before');
   };
@@ -27,7 +27,7 @@ export function mountProjectDrag(container, onMove) {
   };
   const listen = (...args) => { container.addEventListener(...args); listeners.push(args); };
   listen('pointerdown', event => {
-    allowed = event.button === 0 && event.pointerType === 'mouse' && !event.target.closest('button,a,input');
+    allowed = event.button === 0 && event.pointerType === 'mouse' && (layout === 'list' || !event.target.closest('button,a,input'));
   });
   listen('dragstart', event => {
     const card = event.target.closest('[data-project-id]');

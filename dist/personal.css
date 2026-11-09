@@ -341,7 +341,6 @@
   font-size: 9px;
 }
 .life-cell-events small { color: var(--muted); font-size: 9px; }
-.life-time-hint { color: var(--muted); font-size: 11px; margin-inline-end: auto; }
 .life-time-scroll { flex: 1; overflow: auto; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; }
 .life-time-grid { --hour: 56px; --axis: 56px; --days: 7; min-width: 680px; }
 .life-time-grid.single-day { --days: 1; min-width: 0; }
@@ -374,6 +373,7 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
   display: block; width: 100%; height: var(--hour); padding: 0; border-bottom: 1px solid var(--border);
   cursor: default;
 }
+.life-time-slot:focus:not(:focus-visible), .life-pointer-focus .life-time-slot:focus { outline: none; }
 .life-time-slot:focus-visible { outline-offset: -2px; }
 .life-time-event, .life-time-preview {
   display: flex; flex-direction: column; align-items: start; gap: 2px; padding: 4px 6px;

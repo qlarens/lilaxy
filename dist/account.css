@@ -53,3 +53,83 @@
 @media(max-width:760px){.auth-showcase-layout{display:flex;flex-direction:column;max-width:480px;gap:40px}.auth-showcase-layout>.auth-card{order:0}.auth-tour{order:1;width:100%}.auth-page-showcase{display:block;padding:24px 16px}.auth-showcase-layout{margin:auto}.auth-tour h2{font-size:38px}.tour-intro{font-size:14px}.tour-meta{padding-bottom:16px}}
 @media(max-width:360px){.tour-tabs button{font-size:10px;padding:8px}.tour-board-columns{gap:5px}.tour-task-static,.tour-task-check{padding:7px;font-size:9px}.tour-caption{min-height:130px}.tour-meta{font-size:9px}.tour-note strong,.tour-project strong{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.auth-tour,.tour-scene-enter,.tour-project,.tour-note-open,.tour-lines{animation:none}.tour-tabs button,.tour-note,.tour-progress i{transition:none}.tour-tabs button:hover,.tour-note:hover{transform:none}}
+dialog.dialog-wide { width: 720px; }
+.account-section { display: grid; gap: 12px; min-width: 0; }
+.account-section + .account-section { border-top: 1px solid var(--border); padding-top: 16px; }
+.account-section h3 { font-size: 15px; margin: 0; }
+.account-section .auth-error:empty { display: none; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-actions button, .sharing-row button, .sharing-row a { min-height: 44px; }
+.dialog-body .account-remove { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.user-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.auth-accounts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.auth-accounts a { padding: 10px 0; color: var(--accent); overflow-wrap: anywhere; }
+.sharing-list { display: grid; gap: 8px; }
+.sharing-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; }
+.sharing-row + .sharing-row { border-top: 1px solid var(--border); }
+.sharing-row > span { min-width: 0; overflow-wrap: anywhere; }
+.sharing-row small { display: block; margin-top: 4px; color: var(--muted); }
+.sharing-row > div { display: flex; gap: 8px; flex-wrap: wrap; }
+[data-action="notifications"] { position: relative; }
+.has-notifications::after { content: ""; position: absolute; inset: 6px 6px auto auto; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.cookie-notice { position: fixed; z-index: 80; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(410px, calc(100% - 24px)); display: flex; align-items: center; gap: 14px; padding: 12px 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 28px #0002; }
+.cookie-notice p { margin: 0; font-size: 13px; line-height: 1.45; }
+.cookie-notice button { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--bg); cursor: pointer; font: inherit; }
+.cookie-notice button:hover { border-color: var(--accent); }
+.project-item { position: relative; }
+.project-list .project-drop-before::before,.project-list .project-drop-after::after { inset-inline: 3px; width: auto; height: 3px; }
+.project-list .project-drop-before::before { inset-block: 0 auto; }
+.project-list .project-drop-after::after { inset-block: auto 0; }
+.project-list .being-dragged { opacity: .45; }
+
+@media (max-width: 760px) {
+  .view-header { padding-block-start: 6px; }
+  .view-header .eyebrow, .view-header .view-meta { display: none; }
+  .view-header .view-bottom-row { margin-block-start: 4px; }
+  .view-header .view-tabs { gap: clamp(8px, 3vw, 20px); width: 100%; overflow: auto; }
+  .view-header .view-tabs button { min-height: 44px; flex: none; padding-block: 8px; }
+  .topbar-right > .icon-button { min-width: 44px; min-height: 44px; }
+  .main .topbar .breadcrumb { min-width: 0; }
+  .boards-navigation { padding-block: 3px; }
+  .boards-navigation .board-tab, .boards-navigation > .secondary-button { min-height: 38px; }
+  .board-scroll { overflow: auto; cursor: auto; }
+  .board-actions { margin-bottom: 8px; position: static; }
+  .kanban { flex: none; width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); }
+  .kanban-column { width: 100%; max-width: none; height: auto; }
+  .kanban-drop { overflow: visible; }
+  .column-heading > .icon-button { width: 40px; height: 40px; }
+  .board-current-title > .icon-button { min-width: 36px; min-height: 36px; }
+  dialog { max-height: calc(100dvh - 16px); padding: 14px; }
+  .dialog-body input:not([type="checkbox"]), .dialog-body textarea, .dialog-body select { font-size: 16px; }
+  .dialog-body .task-dates input { width: 100%; min-height: 44px; box-sizing: border-box; }
+  .dialog-body .task-dates input::-webkit-date-and-time-value { text-align: start; min-height: 1em; }
+  .dialog-body .task-dates input[data-empty="true"]:not(:focus)::before { content: "—"; color: var(--muted); }
+  .md-visual .tiptap { min-height: 104px; font-size: 16px; }
+  .life-calendar-page .life-day-cell { min-height: 54px; }
+  .life-calendar-page.is-month .life-cell-events > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 420px) {
+  .task-dates { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  .board-actions { flex-wrap: nowrap; }
+  .board-current { flex: 0 0 auto; order: 2; }
+  .board-current-title > :is(.board-mark, h2) { display: none; }
+  .board-actions-controls { min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+  .board-release-filter { flex: 1 1 88px; }
+}
+[data-share-error]:empty { display: none; }
+@media (max-width: 760px) {
+  #editor .dialog-footer {
+    position: sticky;
+    bottom: -14px;
+    z-index: 1;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    background: var(--surface);
+  }
+  #editor { scroll-padding-bottom: 80px; }
+}
+.auth-card .auth-switch, .auth-languages :is(summary, button) { color: var(--accent-strong); }
+:root[data-theme="dark"] .auth-error { color: #ff9daa; }

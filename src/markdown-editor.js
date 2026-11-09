@@ -20,7 +20,13 @@ export function mountMarkdownEditor(root,field,t){
   let sourceMode=false,insertKind='link',range=null,refresh=()=>{};
   const editor=new Editor({
     element:surface,extensions:[...(plain?[plainKit]:[StarterKit.configure({heading:{levels:[1,2,3]},underline:false,link:{openOnClick:false,isAllowedUri:value=>safeMarkdownURL(value)}}),SafeImage.configure({allowBase64:false}),Markdown.configure({markedOptions:{gfm:true,breaks:true}})]),...colorMarks],content:'',
-    editorProps:{attributes:{id:source.id+'-visual',role:'textbox','aria-label':source.getAttribute('aria-label'),'aria-multiline':'true','aria-required':String(required),'data-placeholder':source.placeholder,spellcheck:'true'},handlePaste:(_view,event)=>{
+    editorProps:{attributes:{id:source.id+'-visual',role:'textbox','aria-label':source.getAttribute('aria-label'),'aria-multiline':'true','aria-required':String(required),'data-placeholder':source.placeholder,spellcheck:'true'},handleTextInput(view,from,to,text){
+      if(view.composing||text!=='"'||editor.isActive('code')||editor.isActive('codeBlock'))return false;
+      const position=view.state.doc.resolve(from),previous=position.parent.textBetween(Math.max(0,position.parentOffset-1),position.parentOffset);
+      const quote=!previous||/[\s([{«—]/u.test(previous)?'«':'»';
+      view.dispatch(view.state.tr.insertText(quote,from,to));
+      return true;
+    },handlePaste:(_view,event)=>{
       const text=event.clipboardData?.getData('text/plain');
       if(plain){
         if(!event.clipboardData?.getData('text/html'))return false;
@@ -40,7 +46,7 @@ export function mountMarkdownEditor(root,field,t){
   const closePanel=()=>{panel.hidden=true;url.disabled=true;label.disabled=true;url.setCustomValidity('');};
   const update=()=>{
     field.querySelector('[data-md-count]').textContent=source.value.length>limit*.9?`${source.value.length}/${limit}`:'';
-    editor.view.dom.classList.toggle('is-editor-empty',editor.isEmpty);
+    editor.view.dom.classList.toggle('is-editor-empty',editor.isEmpty && editor.state.doc.firstChild?.type.name==='paragraph');
     const empty=required&&!coloredTextContent(source.value).trim();
     error.hidden=source.value.length<=limit&&(!empty||error.hidden);
     error.textContent=empty?t('requiredText'):t('mdFieldTooLong').replace('{limit}',limit);

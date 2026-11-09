@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="theme-color" content="#0a0d14">
+  <meta name="description" content="Plan projects and everyday life in Lilaxy. Connect notes on a canvas, share a task board and keep your plans in a calendar.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lilaxy — Project and personal planner">
+  <meta property="og:description" content="Plan projects and everyday life in one workspace.">
+  <meta property="og:image" content="https://lilaxy.com/media/canvas.webp">
+  <link rel="canonical" href="https://lilaxy.com/">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="/landing-kit/motion.css">
+  <link rel="stylesheet" href="/assets/moments/pinned-chapters/moment.css">
+  <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+  <title>Lilaxy — Project and personal planner</title>
+  <script type="module" src="/landing.js"></script>
+</head>
+<body class="landing">
+  <header class="nav">
+    <a href="#main" class="skip-link" data-copy="skip">Skip to content</a>
+    <div class="wrap nav__bar">
+      <a class="site-brand" href="#main" aria-label="Lilaxy"><svg viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>Lilaxy</a>
+      <nav class="nav__links" aria-label="Product"><a class="m-link" href="#features" data-copy="features">Features</a><a class="m-link" href="#demo" data-copy="demo">Demo</a></nav>
+      <div class="site-actions">
+        <label for="site-language" data-copy="language">Language</label>
+        <select id="site-language" aria-label="Language"><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="uk" lang="uk">Українська</option></select>
+        <a class="btn btn--quiet" href="https://app.lilaxy.com/" data-open data-copy="login">Sign in</a>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero hero--split" data-enter aria-labelledby="landing-title">
+      <div class="wrap"><div class="hero-text hero-grid">
+        <div class="hero__text">
+          <p class="eyeline hero__kicker" data-copy="release">Lilaxy 1.3.5</p>
+          <h1 id="landing-title" data-copy="title">Project and personal planner</h1>
+          <p class="hero__lead" data-copy="lead">Connect ideas on a canvas, share a task board and plan your week in a calendar. Keep personal plans in a space of their own.</p>
+          <div class="hero__actions">
+            <a class="btn" href="https://app.lilaxy.com/" data-open data-copy="open">Open workspace</a>
+            <a class="btn btn--quiet" href="#demo" data-copy="watch">Watch demo</a>
+          </div>
+        </div>
+        <div class="app-frame hero__media" data-visual data-enter-media id="interactive-demo">
+          <img src="/media/canvas.webp" alt="Lilaxy project canvas" width="1120" height="630">
+        </div>
+      </div></div>
+    </section>
+    <section id="features" class="section feature-band" style="--h:2" data-moment="pinned-chapters" aria-labelledby="features-title">
+      <div class="wrap mo-pc__grid">
+        <div class="mo-pc__text">
+          <h2 id="features-title" data-copy="featureTitle">Canvas, boards and calendar</h2>
+          <ol class="mo-pc__steps">
+            <li class="mo-pc__step">
+              <h3 data-copy="canvasTitle">Project canvas</h3>
+              <p data-copy="canvasText">Link notes, checklists and references so you can see how an idea fits into the project.</p>
+              <figure class="mo-pc__visual"><img src="/media/canvas.webp" width="1120" height="630" loading="lazy" data-source="Lilaxy" data-subject="Canvas" alt="Lilaxy canvas with connected notes"></figure>
+            </li>
+            <li class="mo-pc__step">
+              <h3 data-copy="boardTitle">Shared task boards</h3>
+              <p data-copy="boardText">Group tasks in columns, set dates and invite someone to work with you. Edits sync for everyone in the project.</p>
+              <figure class="mo-pc__visual"><img src="/media/board.webp" width="1120" height="630" loading="lazy" data-source="Lilaxy" data-subject="Task board" alt="Lilaxy board with tasks in three columns"></figure>
+            </li>
+            <li class="mo-pc__step">
+              <h3 data-copy="calendarTitle">Personal calendar</h3>
+              <p data-copy="calendarText">Keep appointments, daily plans and work shifts together. Open any date to see the day in detail.</p>
+              <figure class="mo-pc__visual"><img src="/media/calendar.webp" width="1120" height="630" loading="lazy" data-source="Lilaxy" data-subject="Calendar" alt="Lilaxy personal calendar in month view"></figure>
+            </li>
+          </ol>
+        </div>
+        <div class="mo-pc__visuals frame"></div>
+      </div>
+    </section>
+    <section id="demo" class="section film-band" style="--h:1" aria-labelledby="demo-title">
+      <div class="wrap film-content">
+        <h2 id="demo-title" data-copy="demoTitle">A walkthrough of Lilaxy</h2>
+        <p data-copy="demoText">Follow a project from its first note to a completed task, then open the personal calendar.</p>
+        <video data-visual width="1120" height="630" controls playsinline preload="metadata" poster="/media/board.webp" aria-labelledby="demo-title">
+          <source src="/media/lilaxy-tour.webm" type="video/webm">
+          <track kind="captions" src="/media/tour-en.vtt" srclang="en" label="English">
+          <track kind="captions" src="/media/tour-ru.vtt" srclang="ru" label="Русский">
+          <track kind="captions" src="/media/tour-uk.vtt" srclang="uk" label="Українська">
+        </video>
+        <div class="film-chapters" role="group" aria-label="Demo chapters">
+          <button type="button" data-seek="0"><span data-copy="canvasTitle">Project canvas</span><time>0:00</time></button>
+          <button type="button" data-seek="2.9"><span data-copy="boardTitle">Shared task boards</span><time>0:03</time></button>
+          <button type="button" data-seek="7.4"><span data-copy="calendarTitle">Personal calendar</span><time>0:07</time></button>
+        </div>
+        <a class="btn" href="https://app.lilaxy.com/" data-open data-copy="open">Open workspace</a>
+      </div>
+    </section>
+  </main>
+  <footer class="footer closing">
+    <div class="wrap footer-row">
+      <div class="footer-main">
+        <div class="footer-message">
+          <h2 data-copy="closeTitle">Your Lilaxy workspace</h2>
+          <p data-copy="closeText">Sign in to keep your projects across devices. Choose English, Russian or Ukrainian and invite someone to your first shared project.</p>
+          <a class="btn" href="https://app.lilaxy.com/" data-open data-copy="open">Open workspace</a>
+        </div>
+        <svg class="footer-mark" viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>
+      </div>
+      <div class="footer-brand"><a class="site-brand m-link" href="#main" aria-label="Lilaxy"><svg viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>Lilaxy</a></div>
+    </div>
+  </footer>
+</body>
+</html>

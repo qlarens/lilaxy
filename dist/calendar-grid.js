@@ -146,6 +146,8 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
   preview.className = 'life-time-preview';
   preview.setAttribute('aria-hidden', 'true');
   let drag, frame, touch, hold, suppressUntil = 0;
+  const keyboardFocus = () => scroll.classList.remove('life-pointer-focus');
+  document.addEventListener('keydown', keyboardFocus, true);
 
   function minuteAt(column, y) {
     const bounds = column.getBoundingClientRect();
@@ -190,6 +192,8 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     drag.start = upward ? Math.max(0, Math.min(anchor - step, boundary)) : anchor;
     drag.end = upward ? anchor :
       Math.min(dayMinutes, Math.max(anchor + step, boundary));
+    if (!drag.moved) return;
+    if (!preview.isConnected) drag.column.append(preview);
     preview.style.setProperty('--start', drag.start);
     preview.style.setProperty('--duration', drag.end - drag.start);
     preview.textContent = `${time(drag.start)} – ${time(drag.end)}`;
@@ -252,11 +256,11 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     const anchorPosition = minuteAt(column, y);
     const anchor = Math.min(dayMinutes - step, Math.max(0, Math.floor(anchorPosition / step) * step));
     if (pointer) {
+      scroll.classList.add('life-pointer-focus');
       slot.focus({ preventScroll: true });
       column.setPointerCapture(id);
     }
     drag = { column, slot, id, pointer, anchor, origin: y, y, moved: false };
-    column.append(preview);
     update();
   }
 
@@ -398,5 +402,5 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     const start = Number(slot.dataset.timeMinute);
     open(slot, timedRange(slot.parentElement.dataset.timeDate, start, start + step));
   }, true);
-  return () => { clearTouch(); finish(false); };
+  return () => { document.removeEventListener('keydown', keyboardFocus, true); clearTouch(); finish(false); };
 }

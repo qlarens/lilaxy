@@ -3,9 +3,11 @@ import { icon } from './icons.js';
 import { esc, boardIcons, boardColors } from './model.js';
 import { typeIcons, button, boardMark } from './views.js';
 import { markdownField, bindMarkdownField } from './markdown-field.js';
-export function openDialog({title,subtitle='',body,footer='',onSubmit,t,danger=false}) {
+export function openDialog({title,subtitle='',body,footer='',onSubmit,t,danger=false,wide=false}) {
   const dialog=document.querySelector('#editor'),previous=document.activeElement;
-  dialog.innerHTML=`<form id="editor-form"><div class="dialog-top"><span class="dialog-brand">${brandMark()} Lilaxy</span>${button('close-dialog','close',t('close'))}</div><h2>${esc(title)}</h2>${subtitle?`<p class="dialog-subtitle">${esc(subtitle)}</p>`:''}<div class="dialog-body">${body}</div><div class="dialog-footer">${footer||`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="${danger?'danger-button':'primary-button'}">${t('save')}${icon('arrow')}</button>`}</div></form>`;
+  dialog.classList.toggle('dialog-wide',wide);
+  dialog.setAttribute('aria-labelledby','editor-title');
+  dialog.innerHTML=`<form id="editor-form"><div class="dialog-top"><span class="dialog-brand">${brandMark()} Lilaxy</span>${button('close-dialog','close',t('close'))}</div><h2 id="editor-title">${esc(title)}</h2>${subtitle?`<p class="dialog-subtitle">${esc(subtitle)}</p>`:''}<div class="dialog-body">${body}</div><div class="dialog-footer">${footer||`<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="${danger?'danger-button':'primary-button'}">${t('save')}${icon('arrow')}</button>`}</div></form>`;
   if(!dialog.open)dialog.showModal();
   bindMarkdownField(dialog,t);
   dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(dialog.querySelector('form').reportValidity())onSubmit?.(new FormData(e.target),dialog);});

@@ -4,9 +4,14 @@ import { createApi } from './server/api.mjs';
 import { connectDatabase } from './server/database.mjs';
 const production=process.env.NODE_ENV==='production';
 const origin=process.env.APP_ORIGIN||'http://localhost:4173';
-if(production&&new URL(origin).protocol!=='https:')throw Error('HTTPS APP_ORIGIN required');
+const origins=[origin,...(process.env.APP_ADDITIONAL_ORIGINS||'').split(',').map(value=>value.trim()).filter(Boolean)];
+for(const value of origins){
+  const parsed=new URL(value);
+  if(parsed.origin!==value||!['http:','https:'].includes(parsed.protocol))throw Error('Application origins must contain only scheme, host and optional port');
+  if(production&&parsed.protocol!=='https:')throw Error('HTTPS application origins required');
+}
 const db=await connectDatabase();
-const api=createApi({db,origin,secure:production});
+const api=createApi({db,origin,origins,secure:production,cookieDomain:process.env.SESSION_COOKIE_DOMAIN||''});
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');

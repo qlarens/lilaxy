@@ -1,4 +1,5 @@
 import mariadb from 'mariadb';
+import { collaboration } from './collaboration.mjs';
 import { initializeSchema } from './initialize-schema.mjs';
 export async function connectDatabase() {
   if(!process.env.DB_PASSWORD)throw Error('Set DB_PASSWORD. See DEPLOYMENT.md');
@@ -7,9 +8,14 @@ export async function connectDatabase() {
     connectionLimit:10,acquireTimeout:5000,socketTimeout:15000,charset:'utf8mb4',jsonStrings:true});
   try{await initializeSchema(pool);}catch(error){await pool.end();throw error;}
   return {
+    ...collaboration(pool),
     health:()=>pool.query('SELECT 1'),
-    findUser:async email=>(await pool.query('SELECT * FROM users WHERE email=?',[email]))[0],
-    userById:async id=>(await pool.query('SELECT * FROM users WHERE id=?',[id]))[0],
+    findUser:async email=>(await pool.query('SELECT u.*,p.username,p.avatar FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.email=?',[email]))[0],
+    userById:async id=>(await pool.query('SELECT u.*,p.username,p.avatar FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=?',[id]))[0],
+    updateProfile:async(id,username,avatar)=>{
+      await pool.query('INSERT IGNORE INTO user_profiles(user_id) VALUES(?)',[id]);
+      await pool.query('UPDATE user_profiles SET username=?,avatar=? WHERE user_id=?',[username,avatar,id]);
+    },
     updateUser:async(id,{email,displayName,passwordHash},sessionHash)=>{
       const connection=await pool.getConnection();
       try{
@@ -19,22 +25,13 @@ export async function connectDatabase() {
         await connection.commit();
       }catch(error){await connection.rollback();throw error;}finally{connection.release();}
     },
-    addUser:async(id,email,hash)=>{await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',[id,email,hash]);return{id,email};},
+    addUser:async(id,email,hash)=>{await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',[id,email,hash]);return{id,email,username:null,avatar:null};},
     addSession:async(hash,id)=>{
       await pool.query('DELETE FROM sessions WHERE expires_at<=CURRENT_TIMESTAMP');
       await pool.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 30 DAY))',[hash,id]);
     },
-    session:async hash=>(await pool.query('SELECT u.id,u.email,u.display_name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP',[hash]))[0],
+    session:async hash=>(await pool.query('SELECT u.id,u.email,u.display_name,p.username,p.avatar FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP',[hash]))[0],
     logout:hash=>pool.query('DELETE FROM sessions WHERE token_hash=?',[hash]),
-    workspace:async id=>{const row=(await pool.query('SELECT state,revision FROM workspaces WHERE user_id=?',[id]))[0];return row?{state:JSON.parse(row.state),revision:row.revision}:{state:null,revision:0};},
-    save:async(id,state,revision)=>{
-      if(revision===0){
-        try{await pool.query('INSERT INTO workspaces(user_id,state) VALUES(?,?)',[id,JSON.stringify(state)]);return 1;}
-        catch(error){if(error.code==='ER_DUP_ENTRY')return null;throw error;}
-      }
-      const result=await pool.query('UPDATE workspaces SET state=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND revision=?',[JSON.stringify(state),id,revision]);
-      return result.affectedRows?revision+1:null;
-    },
     close:()=>pool.end()
   };
 }

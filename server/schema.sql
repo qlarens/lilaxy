@@ -19,3 +19,30 @@ CREATE TABLE IF NOT EXISTS workspaces (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS user_profiles (
+  user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  username VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin UNIQUE,
+  avatar MEDIUMTEXT,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS shared_projects (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  owner_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  project_id VARBINARY(400) NOT NULL,
+  project JSON NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  UNIQUE KEY shared_owner_project (owner_id, project_id),
+  FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS project_invitations (
+  project_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  recipient_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  status ENUM('pending','accepted','declined') NOT NULL DEFAULT 'pending',
+  sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (project_id, recipient_id),
+  INDEX invitation_inbox (recipient_id, status, sent_at),
+  FOREIGN KEY (project_id) REFERENCES shared_projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

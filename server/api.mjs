@@ -10,20 +10,49 @@ export async function verifyPassword(password,stored){
   return timingSafeEqual(Buffer.from(actual,'hex'),Buffer.from(key,'hex'));
 }
 const dummyHash=await passwordHash('invalid credentials');
-const publicUser=user=>({id:user.id,email:user.email,displayName:user.display_name||''});
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const usernamePattern=/^[a-z0-9][a-z0-9_]{2,31}$/;
+const userHandle=user=>user.username||'user-'+user.id;
+const publicUser=user=>({id:user.id,email:user.email,displayName:user.display_name||'',
+  ...('username' in user?{username:userHandle(user),avatar:user.avatar||''}:{})});
+function validAvatar(avatar){
+  if(avatar==='')return true;
+  if(typeof avatar!=='string'||avatar.length>350000||!/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+={0,2}$/.test(avatar))return false;
+  const bytes=Buffer.from(avatar.slice('data:image/jpeg;base64,'.length),'base64');
+  return bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217;
+}
 const fail=(status,code)=>Object.assign(Error(code),{status,code});
 async function body(req){let size=0;const chunks=[];
   for await(const chunk of req){size+=chunk.length;if(size>16*1024*1024)throw fail(413,'too_large');chunks.push(chunk);}
   try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw fail(400,'invalid_json');}
 }
-export function createApi({db,origin,secure}){
-  const cookieName=secure?'__Host-lilaxy_session':'lilaxy_session',attempts=new Map();let activeAuth=0;
-  const cookie=(token,age)=>`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
+export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
+  const allowedOrigins=new Set([origin,...origins]);
+  if(cookieDomain){
+    if(!secure||!/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(cookieDomain))throw Error('Shared session cookies require HTTPS and a valid domain');
+    for(const value of allowedOrigins){
+      const url=new URL(value);
+      if(url.protocol!=='https:'||!(url.hostname===cookieDomain||url.hostname.endsWith('.'+cookieDomain)))throw Error('Session cookie domain must cover every application origin');
+    }
+  }
+  const cookieName=secure?(cookieDomain?'__Secure-lilaxy_session':'__Host-lilaxy_session'):'lilaxy_session',attempts=new Map();let activeAuth=0;
+  const cookie=(token,age,name=cookieName)=>`${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}${cookieDomain?'; Domain='+cookieDomain:''}`;
+  const sessionCookies=(token,age)=>cookieDomain?[cookie(token,age),'__Host-lilaxy_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure']:cookie(token,age);
+  const accountCookie=id=>cookieName+'_'+id;
+  const sessionAge=30*86400;
   return async(req,res,pathname)=>{
+    const cookies=new Map((req.headers.cookie||'').split(';').map(part=>part.trim().split('=')).filter(part=>part.length===2));
+    const session=async token=>/^[a-f0-9]{64}$/.test(token||'')?db.session(hashToken(token)):null;
+    const accountIds=[...cookies.keys()].filter(name=>name.startsWith(cookieName+'_'))
+      .map(name=>name.slice(cookieName.length+1)).filter(id=>uuid.test(id)).slice(0,8);
+    async function accounts(){
+      const results=await Promise.all([session(cookies.get(cookieName)),...accountIds.map(id=>session(cookies.get(accountCookie(id))))]);
+      return [...new Map(results.filter(Boolean).map(user=>[user.id,user])).values()];
+    }
     const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
     try{
       if(!['GET','HEAD'].includes(req.method)){
-        if(req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'origin');
+        if(!req.headers.origin||!allowedOrigins.has(req.headers.origin)||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'origin');
         if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'content_type');
       }
       if(pathname==='/api/health'&&req.method==='GET'){await db.health();return send(200,{ok:true});}
@@ -47,13 +76,39 @@ export function createApi({db,origin,secure}){
             if(!user||!valid)throw fail(401,'invalid_credentials');
           }
           const token=randomBytes(32).toString('hex');await db.addSession(hashToken(token),user.id);
-          res.setHeader('Set-Cookie',cookie(token,30*86400));return send(200,{user:publicUser(user)});
+          const base=[sessionCookies(token,sessionAge)].flat();
+          const oldToken=cookies.get(cookieName),oldUser=await session(oldToken);
+          const legacy=oldUser&&oldUser.id!==user.id&&!accountIds.includes(oldUser.id)&&accountIds.length<7
+            ?[cookie(oldToken,sessionAge,accountCookie(oldUser.id))]:[];
+          const removed=accountIds.length>=8&&!accountIds.includes(user.id)?[cookie('',0,accountCookie(accountIds.at(-1)))]:[];
+          res.setHeader('Set-Cookie',[...base,cookie(token,sessionAge,accountCookie(user.id)),...legacy,...removed]);
+          return send(200,{user:publicUser(user)});
         }finally{activeAuth--;}
       }
-      const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
-      const user=token?await db.session(hashToken(token)):null;if(!user)throw fail(401,'unauthorized');
+      if(pathname==='/api/auth/accounts'&&req.method==='GET'){
+        return send(200,{accounts:(await accounts()).map(({id,email,display_name,username})=>
+          ({id,email,displayName:display_name||'',username:userHandle({id,username})}))});
+      }
+      if(pathname==='/api/auth/me'&&req.method==='GET'){
+        const handle=req.headers['x-lilaxy-account'];
+        const available=await accounts();
+        const user=handle?available.find(user=>userHandle(user)===handle):available[0];
+        if(!user)throw fail(401,'unauthorized');
+        return send(200,{user:publicUser(user)});
+      }
+      const expected=req.headers['x-lilaxy-user'];
+      const token=(uuid.test(expected||'')&&cookies.get(accountCookie(expected)))||cookies.get(cookieName);
+      const user=await session(token);if(!user)throw fail(401,'unauthorized');
       if(pathname!=='/api/auth/me'&&req.headers['x-lilaxy-user']!==user.id)throw fail(401,'account_changed');
-      if(pathname==='/api/auth/me'&&req.method==='GET')return send(200,{user:publicUser(user)});
+      if(pathname==='/api/auth/profile'&&req.method==='PUT'){
+        const data=await body(req);
+        const username=typeof data?.username==='string'?data.username.trim().toLowerCase():'';
+        if(username&&!usernamePattern.test(username))throw fail(400,'username_format');
+        if(!validAvatar(data?.avatar))throw fail(400,'avatar_format');
+        try{await db.updateProfile(user.id,username||null,data.avatar||null);}
+        catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'username_exists');throw error;}
+        return send(200,{user:publicUser({...user,username,avatar:data.avatar})});
+      }
       if(pathname==='/api/auth/account'&&req.method==='PUT'){
         const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
         if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
@@ -69,15 +124,57 @@ export function createApi({db,origin,secure}){
           if(!current||!await verifyPassword(data.currentPassword,current.password_hash))throw fail(401,'invalid_credentials');
           try{await db.updateUser(user.id,{email,displayName,passwordHash:password?await passwordHash(password):null},hashToken(token));}
           catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'email_exists');throw error;}
-          return send(200,{user:{id:user.id,email,displayName}});
+          return send(200,{user:publicUser({...current,email,display_name:displayName})});
         }finally{activeAuth--;}
       }
-      if(pathname==='/api/auth/logout'&&req.method==='POST'){await db.logout(hashToken(token));res.setHeader('Set-Cookie',cookie('',0));return send(200,{ok:true});}
-      if(pathname==='/api/workspace'&&req.method==='GET')return send(200,await db.workspace(user.id));
+      if(pathname==='/api/auth/logout'&&req.method==='POST'){
+        await db.logout(hashToken(token));
+        const base=token===cookies.get(cookieName)?[sessionCookies('',0)].flat():[];
+        res.setHeader('Set-Cookie',[...base,cookie('',0,accountCookie(user.id))]);
+        return send(200,{ok:true});
+      }
+      if(pathname==='/api/people'&&req.method==='GET'){
+        const raw=(new URL(req.url,'http://localhost').searchParams.get('q')||'').trim().toLowerCase();
+        const q=raw.startsWith('@')?raw.slice(1):raw;
+        const handle=usernamePattern.test(q)||(q.startsWith('user-')&&uuid.test(q.slice(5)));
+        const email=/^[^@\s]+@[^@\s]+$/.test(q);
+        if(q.length>254||(!handle&&!email))return send(200,{people:[]});
+        const now=Date.now(),key='directory:'+user.id,entry=attempts.get(key);
+        if(!entry||entry.until<now)attempts.set(key,{count:1,until:now+60000});
+        else if(++entry.count>30)throw fail(429,'rate_limit');
+        return send(200,{people:await db.findPeople(user.id,q)});
+      }
+      if(pathname==='/api/project-invitations'&&req.method==='POST'){
+        const data=await body(req);
+        if(typeof data?.projectId!=='string'||data.projectId.length>100||!uuid.test(data?.recipient||''))throw fail(400,'invalid_invitation');
+        await db.invite(user.id,data.projectId,data.recipient);
+        return send(200,{ok:true});
+      }
+      if(pathname==='/api/notifications'&&req.method==='GET')return send(200,{notifications:await db.notifications(user.id)});
+      if(pathname==='/api/project-invitations'&&req.method==='PUT'){
+        const data=await body(req);
+        if(!uuid.test(data?.id||'')||typeof data?.accept!=='boolean')throw fail(400,'invalid_invitation');
+        await db.respond(user.id,data.id,data.accept);
+        return send(200,{ok:true});
+      }
+      if(pathname==='/api/workspace'&&req.method==='GET'){
+        const workspace=await db.workspace(user.id);
+        const version=hashToken(JSON.stringify([user.id,workspace.revision,workspace.shared]));
+        res.setHeader('ETag','"'+version+'"');
+        if(req.headers['if-none-match']==='"'+version+'"'){res.writeHead(304,{'Cache-Control':'no-store'}).end();return;}
+        return send(200,workspace);
+      }
       if(pathname==='/api/workspace'&&req.method==='PUT'){
         const data=await body(req);let valid=false;try{valid=validateState(data?.state);}catch{}
         if(!valid||!Number.isSafeInteger(data.revision)||data.revision<0)throw fail(400,'invalid_workspace');
-        const revision=await db.save(user.id,data.state,data.revision);if(!revision)throw fail(409,'conflict');return send(200,{revision});
+        const changes=data.changes??{};
+        if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).length>200||
+          Object.entries(changes).some(([id,version])=>id.length>100||!Number.isSafeInteger(version)||version<1))throw fail(400,'invalid_workspace');
+        const known=data.known;
+        if(known!==undefined&&(!Array.isArray(known)||known.length>200||known.some(id=>typeof id!=='string'||id.length>100)))throw fail(400,'invalid_workspace');
+        const result=await db.save(user.id,data.state,data.revision,changes,known);
+        if(!result)throw fail(409,'conflict');
+        return send(200,typeof result==='number'?{revision:result}:result);
       }
       throw fail(404,'not_found');
     }catch(error){if(!error.status)console.error('API failed',error.code||error.name);send(error.status||503,{error:error.status?error.code:'unavailable'});}
