@@ -24,9 +24,9 @@ export function editEvent(event, date, t, editor, range = {}) {
   const colors = ['Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Gray'];
   const body = `<label>${t('title')}<input name="title" value="${esc(event?.title)}" maxlength="200" required autofocus></label>
     <label class="life-check-label"><input type="checkbox" name="allDay" ${event?.allDay ? 'checked' : ''}>${t('allDay')}</label>
-    <div class="life-field-pair"><label>${t('startDate')}${dateField('date', event?.date ?? date)}</label>
+    <div class="life-field-pair life-event-fields"><label>${t('startDate')}${dateField('date', event?.date ?? date)}</label>
     <label>${t('endDate')}${dateField('endDate', event?.endDate ?? range.endDate ?? date)}</label></div>
-    <div class="life-field-pair" data-event-times><label>${t('start')}<input type="time" name="start" value="${event?.start || range.start || '09:00'}" required></label>
+    <div class="life-field-pair life-event-fields" data-event-times><label>${t('start')}<input type="time" name="start" value="${event?.start || range.start || '09:00'}" required></label>
     <label>${t('end')}<input type="time" name="end" value="${event?.end || range.end || '10:00'}" required></label></div>
     <fieldset class="board-picker"><legend>${t('eventColor')}</legend><div class="board-color-choices">
     ${eventColors.map((color, i) => `<label class="board-choice-label" title="${t('boardColor' + colors[i])}">

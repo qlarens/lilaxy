@@ -539,6 +539,9 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 760px) {
+  .life-event-fields { grid-template-columns: minmax(0, 1fr); }
+  .life-event-fields input { display: block; min-height: 44px; }
+  .life-event-fields input::-webkit-date-and-time-value { text-align: start; }
   .life-scroll { scrollbar-gutter: auto; }
   .life-page { padding: 20px 14px 30px; }
   .life-calendar-page { padding: 12px; }
