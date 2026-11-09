@@ -1,29 +1,29 @@
-import { mountTour, tourView } from './auth-tour.js?v=135-home';
+import { mountTour, tourView } from './auth-tour.js?v=135-demo';
 import { icon } from './icons.js';
 import { translate } from './i18n.js';
 import { preferredLanguage,showCookies,themes,readDevicePreferences,chooseDevicePreference,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
 
 const copy = {
   ru: {
-    skip:'Перейти к содержанию', chapters:'Главы видео', login:'Войти', language:'Язык',
+    skip:'Перейти к содержанию', login:'Войти', language:'Язык',
     title:'Проекты и личные планы',
     lead:'Связывайте идеи на холсте, ведите общие доски задач и планируйте неделю в календаре. Для личных планов есть отдельное пространство.',
-    open:'Открыть приложение', watch:'Смотреть демо', featureTitle:'Холст, доски и календарь',
+    open:'Открыть приложение', tryDemo:'Попробовать демо', featureTitle:'Холст, доски и календарь',
     canvasTitle:'Холст проекта', canvasText:'Связывайте заметки, списки задач и ссылки, чтобы видеть, как идеи складываются в проект.',
     boardTitle:'Совместные доски задач', boardText:'Распределяйте задачи по колонкам, задавайте сроки и приглашайте участников. Изменения видны всем в проекте.',
     calendarTitle:'Личный календарь', calendarText:'Храните встречи, планы на день и рабочие смены вместе. Нажмите на дату, чтобы открыть этот день.',
-    demoTitle:'Как работает Lilaxy', demoText:'От первой заметки до выполненной задачи. Затем откройте личный календарь.',
+    demoTitle:'Попробуйте проект в Lilaxy', demoText:'Откройте заметку о запуске, завершите задачу и выберите день в календаре.',
     preview:'Интерактивное пространство'
   },
   uk: {
-    skip:'Перейти до вмісту', chapters:'Розділи відео', login:'Увійти', language:'Мова',
+    skip:'Перейти до вмісту', login:'Увійти', language:'Мова',
     title:'Проєкти й особисті плани',
     lead:'Поєднуйте ідеї на полотні, ведіть спільні дошки завдань і плануйте тиждень у календарі. Для особистих планів є окремий простір.',
-    open:'Відкрити застосунок', watch:'Дивитися демо', featureTitle:'Полотно, дошки й календар',
+    open:'Відкрити застосунок', tryDemo:'Спробувати демо', featureTitle:'Полотно, дошки й календар',
     canvasTitle:'Полотно проєкту', canvasText:'Поєднуйте нотатки, списки завдань і посилання, щоб бачити, як ідеї складаються в проєкт.',
     boardTitle:'Спільні дошки завдань', boardText:'Розподіляйте завдання за колонками, визначайте терміни та запрошуйте учасників. Зміни бачать усі в проєкті.',
     calendarTitle:'Особистий календар', calendarText:'Зберігайте зустрічі, плани на день і робочі зміни разом. Натисніть на дату, щоб відкрити цей день.',
-    demoTitle:'Як працює Lilaxy', demoText:'Від першої нотатки до виконаного завдання. Потім відкрийте особистий календар.',
+    demoTitle:'Спробуйте проєкт у Lilaxy', demoText:'Відкрийте нотатку про запуск, завершіть завдання й виберіть день у календарі.',
     preview:'Інтерактивний простір'
   }
 };
@@ -31,10 +31,8 @@ const copy = {
 const labels = [...document.querySelectorAll('[data-copy]')];
 copy.en = Object.fromEntries(labels.map(label => [label.dataset.copy, label.textContent]));
 copy.en.language = 'Language';
-copy.en.chapters = 'Demo chapters';
 const language = document.querySelector('#site-language');
 const preview = document.querySelector('[data-preview-surface]');
-const film = document.querySelector('video');
 const themeMenu = document.querySelector('.landing-theme');
 const themeToggle = themeMenu.querySelector('summary');
 const themeOptions = themeMenu.querySelector('.landing-theme-options');
@@ -78,10 +76,6 @@ function draw(lang) {
   });
   preview.innerHTML = tourView(lang, {compact:true});
   mountTour(preview.firstElementChild, lang);
-  document.querySelector('.film-chapters').setAttribute('aria-label', strings.chapters);
-  for (const track of film.textTracks) {
-    track.mode = track.language === lang && lang !== 'en' ? 'showing' : 'disabled';
-  }
   showCookies(lang);
 }
 
@@ -114,19 +108,4 @@ watchDevicePreferences(() => {
     drawThemeMenu();
   }
   if (saved.lang && saved.lang !== currentLanguage) draw(saved.lang);
-});
-
-
-let pendingSeek = null;
-film.addEventListener('loadedmetadata', () => {
-  if (pendingSeek !== null) film.currentTime = pendingSeek;
-  pendingSeek = null;
-});
-document.querySelector('.film-chapters').addEventListener('click', event => {
-  const button = event.target.closest('[data-seek]');
-  if (!button) return;
-  const seconds = Number(button.dataset.seek);
-  if (film.readyState) film.currentTime = seconds;
-  else pendingSeek = seconds;
-  film.play().catch(() => {});
 });

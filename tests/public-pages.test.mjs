@@ -26,10 +26,14 @@ test('registration tour exposes all product areas in each interface language',()
   for(const lang of ['ru','uk','en']){
     const html=tourView(lang);assert.equal((html.match(/data-tour-tab=/g)||[]).length,3);
     assert.ok(html.includes('aria-live="polite"'));assert.ok(html.includes('aria-pressed="true"'));assert.ok(html.includes('RU · UA · EN'));
+    const walkthrough=tourView(lang,{compact:true});
+    assert.equal((walkthrough.match(/data-tour-tab=/g)||[]).length,3);
+    assert.match(walkthrough,/data-tour-hint aria-live="polite"/);
+    assert.match(walkthrough,/data-tour-next/);
   }
 });
 
-test('production hosts separate the landing, username paths and video',async t=>{
+test('production hosts separate the interactive landing and username paths',async t=>{
   const server=createServer((req,res)=>serveStatic(req,res,new URL(req.url,'http://localhost').pathname));
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
   const base='http://127.0.0.1:'+server.address().port;
@@ -41,15 +45,14 @@ test('production hosts separate the landing, username paths and video',async t=>
     }).on('error',reject).end();
   });
   for(const host of ['lilaxy.com','www.lilaxy.com']){
-    assert.match((await onHost(host,'/')).body.toString(),/<video[\s\S]+lilaxy-tour.webm/);
+    const landing=(await onHost(host,'/')).body.toString();
+    assert.match(landing,/<section id="demo"[\s\S]+data-preview-surface/);
+    assert.doesNotMatch(landing,/<video\b/);
     assert.equal((await onHost(host,'/register?lang=uk')).headers.get('location'),'https://app.lilaxy.com/register?lang=uk');
   }
   const app=await onHost('app.lilaxy.com','/@studio');
   assert.equal(app.status,200);
   assert.match(app.headers.get('x-robots-tag'),/noindex/);
   assert.match(app.body.toString(),/<script type="module" src="\/app\.js(?:\?[^"]*)?"/);
-  const video=await onHost('lilaxy.com','/media/lilaxy-tour.webm',{Range:'bytes=0-3'});
-  assert.equal(video.status,206);
-  assert.equal(video.headers.get('content-type'),'video/webm');
-  assert.deepEqual([...video.body],[26,69,223,163]);
+  assert.equal((await onHost('lilaxy.com','/media/lilaxy-tour.webm')).status,404);
 });
