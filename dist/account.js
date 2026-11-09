@@ -148,7 +148,7 @@ export async function openAccount(){
    <div class="account-section">
     <h3>${text('accounts')}</h3>
     <div class="sharing-list" data-accounts aria-live="polite">${text('loading')}</div>
-    <div class="account-actions"><button type="button" class="secondary-button" data-add-account>${text('addAccount')}</button>
+    <div class="account-actions account-switch-actions"><button type="button" class="secondary-button" data-add-account>${text('addAccount')}</button>
     <button type="button" class="secondary-button" data-credentials>${text('credentials')}</button>
     <button type="button" class="secondary-button" data-logout>${text('logout')}</button></div>
    </div>

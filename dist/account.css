@@ -106,6 +106,8 @@ dialog.dialog-wide { width: 720px; }
 .task-date-placeholder { display: none; }
 
 @media (max-width: 760px) {
+  .account-switch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .6fr); gap: 6px; }
+  .account-switch-actions button { min-width: 0; padding: 6px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; text-align: center; }
   .view-header { padding-block-start: 6px; }
   .view-header .eyebrow, .view-header .view-meta { display: none; }
   .view-header .view-bottom-row { margin-block-start: 4px; }
