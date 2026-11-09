@@ -39,6 +39,30 @@ export function renderColoredText(value = '') {
   }).join('');
 }
 
+// The rich editor uses separate Markdown marks for ink and highlight.
+export function normalizeLegacyColors(value) {
+  return value.replace(span, (original, ink, fill, content) => {
+    if (!ink && !fill) return original;
+    const text = content.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity])
+      .replace(/[\\`*_{}\[\]()#+.!~<>&|]/g, '\\$&');
+    const colored = ink ? `<span style="${ink.slice(0, -1)}">${text}</span>` : text;
+    return fill ? `<mark style="${fill.slice(0, -1)}">${colored}</mark>` : colored;
+  });
+}
+
+const markdownColor = /<span style="color:(#[0-9a-f]{6})">([\s\S]*?)<\/span>|<mark style="background-color:(#[0-9a-f]{6})">([\s\S]*?)<\/mark>/gi;
+export function renderNotePreview(value) {
+  let html = '', end = 0;
+  for (const match of value.matchAll(markdownColor)) {
+    const [, ink, colored, fill, highlighted] = match;
+    const style = ink ? 'color:' + displayTextColor(ink, 'textColor') : 'background-color:' + displayTextColor(fill, 'textHighlight');
+    html += renderColoredText(value.slice(end, match.index));
+    html += `<span style="${style}">${renderNotePreview(ink ? colored : highlighted)}</span>`;
+    end = match.index + match[0].length;
+  }
+  return html + renderColoredText(value.slice(end));
+}
+
 export const coloredTextContent = (value = '') => runs(value).map(run => run.text).join('');
 
 export function parseColoredText(value) {

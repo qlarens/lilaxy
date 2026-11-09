@@ -10,7 +10,7 @@ export function markdownField(value,t,{name='description',label='taskDescription
       ${tool('bold','mdBold','<b>B</b>')}${tool('italic','mdItalic','<i>I</i>')}${tool('strike','mdStrike','<s>S</s>')}${tool('code','mdCode',icon('code'))}<span class="md-divider"></span>
       ${tool('bulletList','mdBulletList',icon('listBullets'))}${tool('orderedList','mdOrderedList',icon('listNumbers'))}${tool('blockquote','mdQuote',icon('quote'))}${tool('codeBlock','mdCodeBlock',icon('codeBlock'))}
       ${tool('link','mdLink',icon('link'))}${tool('image','mdImage',icon('image'))}${tool('rule','mdRule',icon('minus'))}<span class="md-divider"></span>`}
-      ${plain?'':`<span class="md-toolbar-spacer"></span>${tool('source','mdSource','<span class="md-source-icon">M↓</span>')}`}
+      ${plain?'':`${tool('colors','mdTextColor','<span class="md-color-icon">A</span>')}<span class="md-toolbar-spacer"></span>${tool('source','mdSource','<span class="md-source-icon">M↓</span>')}`}
     </div>
     <div class="md-link-panel" hidden><input type="url" data-md-url aria-label="${t('mdURL')}" placeholder="https://…" disabled/><input data-md-label aria-label="${t('mdLinkText')}" placeholder="${t('mdLinkText')}" maxlength="1000" disabled/><div><button type="button" class="text-button" data-md-apply>${t('add')}</button><button type="button" class="text-button" data-md-cancel>${t('cancel')}</button></div></div>
     <div class="md-visual" hidden></div><textarea id="${id}" name="${name}" class="md-source" rows="${plain?3:6}" maxlength="${limit}" placeholder="${esc(placeholder)}" aria-label="${t(label)}" ${required?'required':''}>${esc(value||'')}</textarea>

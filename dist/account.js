@@ -180,7 +180,7 @@ export async function openAccount(){
   dialog.querySelector('[data-logout]').onclick=()=>leave('/',true);
   api('auth/accounts').then(({accounts})=>{
    list.innerHTML=accounts.map(other=>`<div class="sharing-row"><span><strong>${esc(other.displayName||other.email)}</strong>
-     <small>@${esc(other.username)}</small></span>${other.id===user.id?`<span>${text('currentAccount')}</span>`:
+     <small>@${esc(other.username)}</small></span>${other.id===user.id?`<span class="account-current">${text('currentAccount')}</span>`:
      `<a class="secondary-button" href="${accountPath(other)}">${text('switchAccount')}</a>`}</div>`).join('');
    list.querySelectorAll('a').forEach(link=>link.onclick=event=>{event.preventDefault();leave(link.getAttribute('href'));});
   }).catch(()=>{list.textContent=text('network');});

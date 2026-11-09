@@ -3,7 +3,7 @@ import StarterKit from '@tiptap/starter-kit';
 import {Markdown} from '@tiptap/markdown';
 import Image from '@tiptap/extension-image';
 import {safeMarkdownURL,cleanMarkdownDocument,formatMarkdown} from '../dist/markdown-tools.js';
-import {coloredTextContent,parseColoredText,serializeColoredText} from '../dist/text-colors.js';
+import {coloredTextContent,parseColoredText,serializeColoredText,normalizeLegacyColors} from '../dist/text-colors.js';
 import {colorMarks} from './color-marks.js';
 import {mountColorMenu} from './color-menu.js';
 
@@ -41,8 +41,10 @@ export function mountMarkdownEditor(root,field,t){
     }},
     onUpdate:({editor:active})=>{source.value=plain?serializeColoredText(active.getJSON()):active.getMarkdown();refresh();},onSelectionUpdate:()=>refresh()
   });
-  editor.commands.setContent(plain?parseColoredText(source.value):cleanMarkdownDocument(editor.markdown.parse(source.value)),{emitUpdate:false});
-  const colorMenu=mountColorMenu(root,editor,t,()=>sourceMode);
+  const readMarkdown=()=>cleanMarkdownDocument(editor.markdown.parse(normalizeLegacyColors(source.value)));
+  editor.commands.setContent(plain?parseColoredText(source.value):readMarkdown(),{emitUpdate:false});
+  const colors=toolbar.querySelector('[data-md=colors]');
+  const colorMenu=mountColorMenu(root,editor,t,()=>sourceMode,colors);
   const closePanel=()=>{panel.hidden=true;url.disabled=true;label.disabled=true;url.setCustomValidity('');};
   const update=()=>{
     field.querySelector('[data-md-count]').textContent=source.value.length>limit*.9?`${source.value.length}/${limit}`:'';
@@ -51,7 +53,9 @@ export function mountMarkdownEditor(root,field,t){
     error.hidden=source.value.length<=limit&&(!empty||error.hidden);
     error.textContent=empty?t('requiredText'):t('mdFieldTooLong').replace('{limit}',limit);
     for(const button of toolbar.querySelectorAll('[data-md]')){
-      const key=button.dataset.md;button.setAttribute('aria-pressed',String(key==='source'?sourceMode:!sourceMode&&editor.isActive(key)));
+      const key=button.dataset.md;
+      if(key==='colors'){button.disabled=sourceMode;continue;}
+      button.setAttribute('aria-pressed',String(key==='source'?sourceMode:!sourceMode&&editor.isActive(key)));
     }
     if(block&&!sourceMode)block.value=editor.isActive('heading')?`h${editor.getAttributes('heading').level}`:'paragraph';
   };
@@ -59,7 +63,7 @@ export function mountMarkdownEditor(root,field,t){
   const switchMode=showSource=>{
     colorMenu.close();closePanel();sourceMode=showSource;source.hidden=!sourceMode;surface.hidden=sourceMode;
     field.previousElementSibling.htmlFor=sourceMode?source.id:editor.view.dom.id;
-    if(!sourceMode)editor.commands.setContent(cleanMarkdownDocument(editor.markdown.parse(source.value)),{emitUpdate:false});
+    if(!sourceMode)editor.commands.setContent(readMarkdown(),{emitUpdate:false});
     field.querySelector('[data-md-mode]').textContent=t(sourceMode?'mdSourceMode':'mdVisualMode');
     (sourceMode?source:editor.view.dom).focus();update();
   };
@@ -79,6 +83,7 @@ export function mountMarkdownEditor(root,field,t){
     const button=e.target.closest('[data-md]');if(!button)return;
     const command=button.dataset.md;
     if(command==='source'){switchMode(!sourceMode);return;}
+    if(command==='colors'){colorMenu.toggle(e);return;}
     if(command==='link'||command==='image'){openPanel(command);return;}
     if(sourceMode){formatSource(command);return;}
     const chain=editor.chain().focus();

@@ -127,7 +127,6 @@ body.landing { overflow: auto; color: var(--text); background: var(--bg); }
 .landing-features h3 { font-size: 16px; line-height: 1.25; }
 .landing-features p,.landing-demo-intro { font-size: 14px; color: var(--muted); line-height: 1.55; }
 .landing-footer { margin-top: clamp(18px,4vw,44px); border-top: 1px solid var(--border); background: var(--surface); }
-.landing:has(.cookie-notice) .landing-footer { padding-bottom: 100px; }
 @keyframes landing-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (max-width: 700px) {
   .landing-wrap { width: calc(100% - 28px); }

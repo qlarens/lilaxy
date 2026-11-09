@@ -8,7 +8,7 @@ import {markdownField} from '../dist/markdown-field.js';
 import {translate} from '../dist/i18n.js';
 import {seed,loadState} from '../dist/model.js';
 import {colorMarks} from '../src/color-marks.js';
-import {coloredTextContent,parseColoredText,renderColoredText,serializeColoredText} from '../dist/text-colors.js';
+import {coloredTextContent,parseColoredText,renderColoredText,serializeColoredText,normalizeLegacyColors,renderNotePreview} from '../dist/text-colors.js';
 const manager=()=>new MarkdownManager({extensions:[StarterKit.configure({underline:false}),Image,Markdown,...colorMarks]});
 
 test('lists with inline placeholders from the reference survive a Markdown round trip',()=>{
@@ -68,4 +68,17 @@ test('colored plain text round-trips with punctuation and newlines, and escapes 
   assert.equal(renderColoredText(source),source);
   const unsafe='<span style="color:#ad405a;" onclick="alert(1)"><img src=x></span>';
   assert.ok(!renderColoredText(unsafe).includes('<'));
+});
+
+test('legacy note colors survive the rich editor and stay safe in note previews',()=>{
+  const source='<span style="color:#94334f;background-color:#fcecf1;">A *literal* &amp; &lt;B&gt;</span>';
+  const parser=manager(),doc=parser.parse(normalizeLegacyColors(source));
+  const [text]=doc.content[0].content;
+  assert.equal(text.text,'A *literal* & <B>');
+  assert.deepEqual(Object.fromEntries(text.marks.map(mark=>[mark.type,mark.attrs.color])),
+    {textColor:'#94334f',textHighlight:'#fcecf1'});
+  const html=renderNotePreview(parser.serialize(doc));
+  assert.match(html,/color:var\(--md-ink-rose/);
+  assert.match(html,/background-color:var\(--md-fill-rose/);
+  assert.ok(!renderNotePreview('<mark style="background-color:#fcecf1"><img src=x></mark>').includes('<img'));
 });

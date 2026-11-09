@@ -1,6 +1,6 @@
 import { textPalette, displayTextColor } from '../dist/color-palette.js';
 
-export function mountColorMenu(root, editor, t, isSource) {
+export function mountColorMenu(root, editor, t, isSource, trigger) {
   const menu = document.createElement('div');
   menu.className = 'md-color-menu'; menu.hidden = true;
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', t('mdFormatting'));
@@ -10,7 +10,9 @@ export function mountColorMenu(root, editor, t, isSource) {
   }).join('')}</div></div>`).join('');
   root.append(menu);
   let range;
-  const close = () => { menu.hidden = true; };
+  trigger?.setAttribute('aria-haspopup','dialog');
+  const close = () => { menu.hidden = true; trigger?.setAttribute('aria-expanded','false'); };
+  close();
   const open = event => {
     if (isSource()) return;
     event.preventDefault(); event.stopPropagation();
@@ -19,6 +21,7 @@ export function mountColorMenu(root, editor, t, isSource) {
     // Keep the opening animation consumed for the rest of this editing session.
     root.classList.add('md-palette-used');
     menu.hidden = false;
+    trigger?.setAttribute('aria-expanded','true');
     const bounds = editor.view.coordsAtPos(selection.from);
     for (const button of menu.querySelectorAll('[data-mark]')) {
       button.setAttribute('aria-pressed', String(editor.getAttributes(button.dataset.mark).color === button.dataset.color));
@@ -26,14 +29,19 @@ export function mountColorMenu(root, editor, t, isSource) {
     const box = menu.getBoundingClientRect(), surface = editor.view.dom.getBoundingClientRect();
     const x = event.type === 'contextmenu' && event.clientX ? event.clientX : bounds.left;
     const y = Math.max(surface.top, bounds.top);
-    menu.style.left = `${Math.max(8, Math.min(innerWidth - box.width - 8, x - box.width / 2))}px`;
-    menu.style.top = `${Math.max(8, Math.min(innerHeight - box.height - 8, y - box.height - 8 < 8 ? Math.min(surface.bottom, bounds.bottom) + 8 : y - box.height - 8))}px`;
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+    const right = left + (viewport?.width || innerWidth), bottom = top + (viewport?.height || innerHeight);
+    const above = y - box.height - 8;
+    const vertical = above < top + 8 ? Math.min(surface.bottom, bounds.bottom) + 8 : above;
+    menu.style.left = `${Math.max(left + 8, Math.min(right - box.width - 8, x - box.width / 2))}px`;
+    menu.style.top = `${Math.max(top + 8, Math.min(bottom - box.height - 8, vertical))}px`;
     menu.querySelector('button').focus({ preventScroll: true });
   };
   const keyboard = event => {
     if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') open(event);
   };
-  const outside = event => { if (!menu.contains(event.target)) close(); };
+  const outside = event => { if (!menu.contains(event.target) && !trigger?.contains(event.target)) close(); };
   const scroll = event => { if (!menu.contains(event.target)) close(); };
   editor.view.dom.addEventListener('contextmenu', open);
   editor.view.dom.addEventListener('keydown', keyboard);
@@ -51,7 +59,7 @@ export function mountColorMenu(root, editor, t, isSource) {
   menu.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); editor.commands.focus(); }
   });
-  return { close, destroy() {
+  return { close, toggle(event) { if (menu.hidden) open(event); else close(); }, destroy() {
     close(); menu.remove();
     if (!root.open) root.classList.remove('md-palette-used');
     editor.view.dom.removeEventListener('contextmenu', open);

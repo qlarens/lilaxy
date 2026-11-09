@@ -12,7 +12,7 @@ function todoRow(todo,t){
   return `<div class="task-todo-row" data-todo-id="${esc(todo.id)}"><input type="checkbox" class="todo-done" ${todo.done?'checked':''} aria-label="${t('completeSubtask')}"/><input class="todo-text" value="${esc(todo.text)}" maxlength="1000" aria-label="${t('subtaskTitle')}" placeholder="${t('subtaskTitle')}"/><span class="todo-completed-label">${t('subtaskDone')}</span><button type="button" class="icon-button" data-remove-todo aria-label="${t('removeSubtask')}" title="${t('removeSubtask')}">${icon('close')}</button></div>`;
 }
 export function taskFields(task,t,p={releases:[],boards:[]}){
-  return `<label>${t('taskTitle')}<input name="text" maxlength="1000" required autofocus value="${esc(task.text||'')}"/></label>
+  return `<label>${t('taskTitle')}<textarea class="task-title-input" name="text" rows="2" maxlength="1000" required autofocus>${esc(task.text||'')}</textarea></label>
     <label class="task-complete-label"><input type="checkbox" name="completed" ${task.status==='done'?'checked':''}/><span>${t('taskCompleted')}</span></label>
     ${taskReleaseFields(task,p,t)}
     <div class="task-dates"><label>${t('startDate')}<input type="date" name="startDate" value="${esc(task.startDate||'')}"/></label><label>${t('endDate')}<input type="date" name="endDate" value="${esc(task.endDate||'')}"/></label></div>
@@ -21,6 +21,15 @@ export function taskFields(task,t,p={releases:[],boards:[]}){
 }
 export function bindTaskFields(root,t){
   const list=root.querySelector('.task-todo-list'),start=root.querySelector('[name=startDate]'),end=root.querySelector('[name=endDate]');
+  const title=root.querySelector('.task-title-input');
+  const fitTitle=()=>{
+    title.style.height='';
+    const borders=title.offsetHeight-title.clientHeight;
+    title.style.height=Math.ceil(title.scrollHeight+borders)+'px';
+  };
+  title.addEventListener('input',fitTitle);
+  fitTitle();
+  title.setSelectionRange(0,0);
   const update=()=>{
     const rows=[...list.children];
     root.querySelector('.task-todo-count').textContent=rows.length?`${rows.filter(r=>r.querySelector('.todo-done').checked).length}/${rows.length}`:'';
@@ -38,6 +47,6 @@ export function bindTaskFields(root,t){
   root.addEventListener('input',update);root.addEventListener('change',update);update();
 }
 export function readTaskFields(root,form){
-  const task={releaseId:form.get('releaseId')||'',changeType:form.get('changeType')||'improvement',releaseNote:(form.get('releaseNote')||'').trim(),text:form.get('text').trim(),description:form.get('description').trim(),startDate:form.get('startDate'),endDate:form.get('endDate'),todos:[...root.querySelectorAll('.task-todo-row')].map(row=>({id:row.dataset.todoId,text:row.querySelector('.todo-text').value.trim(),done:row.querySelector('.todo-done').checked})).filter(todo=>todo.text)};
+  const task={releaseId:form.get('releaseId')||'',changeType:form.get('changeType')||'improvement',releaseNote:(form.get('releaseNote')||'').trim(),text:form.get('text').replace(/[\r\n]+/g,' ').trim(),description:form.get('description').trim(),startDate:form.get('startDate'),endDate:form.get('endDate'),todos:[...root.querySelectorAll('.task-todo-row')].map(row=>({id:row.dataset.todoId,text:row.querySelector('.todo-text').value.trim(),done:row.querySelector('.todo-done').checked})).filter(todo=>todo.text)};
   return validTaskDetails(task)?task:null;
 }

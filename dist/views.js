@@ -1,5 +1,5 @@
 import { orderedProjects } from './project-order.js';
-import { coloredTextContent, renderColoredText } from './text-colors.js';
+import { coloredTextContent, renderColoredText, renderNotePreview } from './text-colors.js';
 import { releaseOptions } from './release-views.js';
 import { previewColumnReleases,boardReleaseSummaries } from './releases.js';
 import { taskBadges } from './task-details.js';
@@ -14,7 +14,7 @@ export const tagsHtml=tags=>`<div class="tags">${tags.map((tag,i)=>`<span class=
 export function cardBody(n,p,t) {
   if(['project','note'].includes(n.type)) {
     const summaries=n.type==='project'?boardReleaseSummaries(p):null;
-    return `<p class="card-copy">${renderColoredText(n.body)}</p>${tagsHtml(n.tags)}${summaries?`<div class="canvas-release-summary"><div class="canvas-release-heading">${icon('versions')}<span>${t('latestBoardReleases')}</span></div>${summaries.length?summaries.map(board=>`<button type="button" class="canvas-board-release" data-action="${board.latest?'open-release':'open-versions'}" ${board.latest?`data-id="${esc(board.latest.id)}"`:''}><span>${esc(board.name)}:</span><strong class="${board.latest?'is-released':''}">${esc(board.latest?.name||t('noBoardReleases'))}</strong></button>`).join(''):`<button type="button" class="canvas-board-release" data-action="open-versions">${t('noBoardReleases')}</button>`}</div>`:''}`;
+    return `<p class="card-copy">${n.type==='note'?renderNotePreview(n.body):renderColoredText(n.body)}</p>${tagsHtml(n.tags)}${summaries?`<div class="canvas-release-summary"><div class="canvas-release-heading">${icon('versions')}<span>${t('latestBoardReleases')}</span></div>${summaries.length?summaries.map(board=>`<button type="button" class="canvas-board-release" data-action="${board.latest?'open-release':'open-versions'}" ${board.latest?`data-id="${esc(board.latest.id)}"`:''}><span>${esc(board.name)}:</span><strong class="${board.latest?'is-released':''}">${esc(board.latest?.name||t('noBoardReleases'))}</strong></button>`).join(''):`<button type="button" class="canvas-board-release" data-action="open-versions">${t('noBoardReleases')}</button>`}</div>`:''}`;
   }
   if(n.type==='tasks') return `<div class="canvas-board-summary">${boardProgress(p).map(board=>`<button class="canvas-board-row" data-action="open-board" data-id="${esc(board.id)}" title="${esc(board.name)}" aria-label="${esc(board.name)}: ${board.done}/${board.total} · ${t('completed')}">${boardMark(board)}<span class="canvas-board-name">${esc(board.name)}</span><span class="canvas-board-count">${board.done}/${board.total}</span></button>`).join('')}</div>`;
   if(n.type==='links') return `<div class="resource-links">${n.links.map(l=>`<a href="${esc(safeUrl(l.url)||'#')}" target="_blank" rel="noopener noreferrer">${icon('external')}<span>${esc(l.title)}</span></a>`).join('')}</div>`;
@@ -37,7 +37,7 @@ export function canvasView(p,ui,t) {
 export function notesView(p,ui,t) {
   const query=ui.search.toLocaleLowerCase();
   const nodes=p.nodes.filter(n=>['note','links'].includes(n.type)).filter(n=>JSON.stringify(n.type==='note'?{...n,body:coloredTextContent(n.body)}:n).toLocaleLowerCase().includes(query)).sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0));
-  return `<div class="content-scroll"><div class="section-caption"><span>${t('sortHint')}</span><span>${nodes.length} ${t('totalNotes').toLocaleLowerCase()}</span></div>${nodes.length?`<div class="documents-grid">${nodes.map(n=>`<article class="document-card"><button class="document-open" data-action="edit-node" data-id="${esc(n.id)}"><span class="type-icon">${icon(typeIcons[n.type])}</span><h2>${esc(n.title)}</h2><p>${n.type==='note'?renderColoredText(n.body):esc(n.links.map(l=>l.title).join('\n'))}</p></button>${tagsHtml(n.tags)}<div class="document-footer"><span>${esc(p.name)}</span>${button('edit-node','arrow',t('edit'),`data-id="${esc(n.id)}"`)}</div></article>`).join('')}</div>`:empty(t,!!query)}</div>`;
+  return `<div class="content-scroll"><div class="section-caption"><span>${t('sortHint')}</span><span>${nodes.length} ${t('totalNotes').toLocaleLowerCase()}</span></div>${nodes.length?`<div class="documents-grid">${nodes.map(n=>`<article class="document-card"><button class="document-open" data-action="edit-node" data-id="${esc(n.id)}"><span class="type-icon">${icon(typeIcons[n.type])}</span><h2>${esc(n.title)}</h2><p>${n.type==='note'?renderNotePreview(n.body):esc(n.links.map(l=>l.title).join('\n'))}</p></button>${tagsHtml(n.tags)}<div class="document-footer"><span>${esc(p.name)}</span>${button('edit-node','arrow',t('edit'),`data-id="${esc(n.id)}"`)}</div></article>`).join('')}</div>`:empty(t,!!query)}</div>`;
 }
 export function boardView(p,ui,t) {
   const board=activeBoard(p),columns=boardColumns(p);
