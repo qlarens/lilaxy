@@ -57,7 +57,7 @@ export function statusColumn(project,status,lang='ru',boardId=project.activeBoar
   if(!column){column=createColumn((columnNames[lang]||columnNames.ru)[status],boardId);project.columns.push(column);}
   return column;
 }
-const taskStatus=(item,column)=>item.completed===true?'done':item.completed===false?(columnStatus(column.name)==='doing'?'doing':'todo'):columnStatus(column.name)||'todo';
+export const taskStatus=(item,column)=>item.completed===true?'done':item.completed===false?(columnStatus(column.name)==='doing'?'doing':'todo'):columnStatus(column.name)||'todo';
 export function normalizeBoards(state) {
   for(const p of state.projects){
     normalizeReleases(p);
@@ -89,7 +89,7 @@ export function moveTask(project,nodeId,taskId,columnId,before=null) {
   if(index<0)return false;
   const sourceId=item.columnId;
   item.columnId=column.id;item.status=taskStatus(item,column);
-  destination.splice(index,0,{...item,nodeId});
+  destination.splice(index+(before?.after?1:0),0,{...item,nodeId});
   for(const [order,entry] of destination.entries())project.nodes.find(n=>n.id===entry.nodeId).items.find(i=>i.id===entry.id).order=order;
   if(sourceId&&sourceId!==columnId)for(const [order,entry] of columnTasks(project,sourceId).entries())project.nodes.find(n=>n.id===entry.nodeId).items.find(i=>i.id===entry.id).order=order;
   return true;

@@ -10,16 +10,19 @@
   <meta property="og:description" content="Plan projects and everyday life in one workspace.">
   <meta property="og:image" content="https://lilaxy.com/media/canvas.webp">
   <link rel="canonical" href="https://lilaxy.com/">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <script>
     const theme = document.cookie.match(/(?:^|;\s*)lilaxy_theme=!?(light|dark)(?:;|$)/)?.[1];
     document.documentElement.dataset.theme=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
   </script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/account.css">
-  <link rel="stylesheet" href="/landing.css?v=135-demo">
+  <link rel="stylesheet" href="/landing.css?v=135-polish">
   <title>Lilaxy — Projects and personal plans</title>
-  <script type="module" src="/landing.js?v=135-demo"></script>
+  <script type="module" src="/landing.js?v=135-polish"></script>
 </head>
 <body class="landing">
   <a href="#main" class="landing-skip" data-copy="skip">Skip to content</a>
@@ -49,7 +52,7 @@
     </section>
     <section id="demo" class="landing-wrap landing-section" aria-labelledby="demo-title">
       <h2 id="demo-title" data-copy="demoTitle">Try a project in Lilaxy</h2>
-      <p class="landing-demo-intro" data-copy="demoText">Open a launch note, complete a task and choose a day in the calendar.</p>
+      <p class="landing-demo-intro" data-copy="demoText">Build a sample launch plan. Add a brief, a review task and a date to see how they connect.</p>
       <div class="landing-preview">
         <div class="landing-preview-bar"><span aria-hidden="true"></span><strong>Lilaxy</strong><small data-copy="preview">Interactive workspace</small></div>
         <div data-preview-surface><img src="/media/canvas.webp" alt="Lilaxy project canvas" width="1120" height="630"></div>
@@ -66,7 +69,7 @@
   </main>
   <footer class="landing-footer">
     <div class="landing-wrap landing-footer-row">
-      <a class="landing-brand" href="#main"><svg viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>Lilaxy</a>
+      <a class="landing-brand" href="/"><svg viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>Lilaxy</a>
       <a class="secondary-button" href="https://app.lilaxy.com/" data-open data-copy="open">Open workspace</a>
     </div>
   </footer>

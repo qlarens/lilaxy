@@ -2,7 +2,9 @@ import { esc } from './model.js';
 export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemoveEdge}) {
   const viewport=document.querySelector('#canvas-viewport'),world=document.querySelector('#canvas-world'),svg=document.querySelector('#connections');
   if(!viewport) return {};
-  let gesture=null,observer,skipClick=false;
+  let gesture=null,observer,skipClick=false,pinch=null,pinching=false;
+  const touches=new Map();
+  const clampZoom=value=>Math.max(.3,Math.min(2,value));
   const elements=()=>[...world.querySelectorAll('.canvas-card')];
   const size=n=>{const el=elements().find(e=>e.dataset.id===n.id);return {width:n.width,height:el?.offsetHeight||220};};
   const bounds=()=>{
@@ -33,30 +35,81 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     document.querySelector('.zoom-value').textContent=`${Math.round(c.zoom*100)}%`;drawMinimap();
   }
   function zoom(delta){
-    const c=ui.camera,z=Math.max(.3,Math.min(2,c.zoom+delta)),cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
+    const c=ui.camera,z=clampZoom(c.zoom+delta),cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
     c.x=cx-(cx-c.x)*z/c.zoom;c.y=cy-(cy-c.y)*z/c.zoom;c.zoom=z;updateCamera();
   }
   function fit(){const b=bounds(),w=viewport.clientWidth,h=viewport.clientHeight;ui.camera.zoom=Math.min(1,(w-70)/b.width,(h-100)/b.height);ui.camera.zoom=Math.max(.3,ui.camera.zoom);ui.camera.x=(w-b.width*ui.camera.zoom)/2-b.x*ui.camera.zoom;ui.camera.y=(h-b.height*ui.camera.zoom)/2-b.y*ui.camera.zoom-12;updateCamera();}
+  function touchCenter(){
+    const [a,b]=touches.values(),rect=viewport.getBoundingClientRect();
+    return {x:(a.x+b.x)/2-rect.left,y:(a.y+b.y)/2-rect.top,distance:Math.hypot(a.x-b.x,a.y-b.y)};
+  }
+  function startPinch(){
+    const center=touchCenter(),camera=ui.camera;
+    pinch={distance:Math.max(1,center.distance),zoom:camera.zoom,
+      x:(center.x-camera.x)/camera.zoom,y:(center.y-camera.y)/camera.zoom};
+  }
   viewport.addEventListener('pointerdown',e=>{
+    if(!touches.size){skipClick=false;pinching=false;}
+    if(e.pointerType==='touch'){
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(touches.size>=2||pinching){
+        if(gesture?.type==='node'){
+          const {n,el,x,y}=gesture;n.x=x;n.y=y;
+          el.style.left=x+'px';el.style.top=y+'px';drawEdges();
+        }
+        gesture?.el?.classList.remove('dragging');
+        gesture=null;viewport.classList.remove('panning');
+        for(const id of touches.keys())viewport.setPointerCapture(id);
+        pinching=true;skipClick=true;
+        if(touches.size===2)startPinch();
+        return;
+      }
+    }
     if(e.button!==0 || e.target.closest('button,input,a,select,.edge-hit'))return;
     const card=e.target.closest('.canvas-card');
     if(card){onSelect(card.dataset.id);if(ui.tool==='connect')return;if(!e.target.closest('.card-drag'))return;const n=project.nodes.find(n=>n.id===card.dataset.id);gesture={type:'node',n,el:card,startX:e.clientX,startY:e.clientY,x:n.x,y:n.y};card.classList.add('dragging');}
     else{gesture={type:'pan',startX:e.clientX,startY:e.clientY,x:ui.camera.x,y:ui.camera.y};viewport.classList.add('panning');}
+    gesture.id=e.pointerId;
     viewport.setPointerCapture(e.pointerId);
   });
   viewport.addEventListener('pointermove',e=>{
-    if(!gesture)return;const dx=e.clientX-gesture.startX,dy=e.clientY-gesture.startY;gesture.moved=Math.abs(dx)+Math.abs(dy)>3;
+    if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinching){
+      if(pinch&&touches.size>=2){
+        const center=touchCenter(),z=clampZoom(pinch.zoom*center.distance/pinch.distance);
+        Object.assign(ui.camera,{zoom:z,x:center.x-pinch.x*z,y:center.y-pinch.y*z});
+        updateCamera();
+      }
+      return;
+    }
+    if(gesture?.id!==e.pointerId)return;const dx=e.clientX-gesture.startX,dy=e.clientY-gesture.startY;gesture.moved=Math.abs(dx)+Math.abs(dy)>3;
     if(gesture.type==='pan'){ui.camera.x=gesture.x+dx;ui.camera.y=gesture.y+dy;updateCamera();}
     else{gesture.n.x=Math.round(gesture.x+dx/ui.camera.zoom);gesture.n.y=Math.round(gesture.y+dy/ui.camera.zoom);gesture.el.style.left=`${gesture.n.x}px`;gesture.el.style.top=`${gesture.n.y}px`;drawEdges();}
   });
-  function endGesture(){if(!gesture)return;skipClick=gesture.type==='node'||gesture.moved;gesture.el?.classList.remove('dragging');viewport.classList.remove('panning');if(gesture.type==='node'&&gesture.moved)onSave();gesture=null;}
-  viewport.addEventListener('pointerup',endGesture);viewport.addEventListener('pointercancel',endGesture);
+  function endGesture(e){
+    if(e.type==='lostpointercapture'&&e.target!==viewport)return;
+    if(touches.delete(e.pointerId)&&pinching){
+      if(touches.size>=2)startPinch();
+      else pinch=null;
+      return;
+    }
+    if(gesture?.id!==e.pointerId)return;
+    skipClick=gesture.type==='node'||gesture.moved;
+    gesture.el?.classList.remove('dragging');viewport.classList.remove('panning');
+    if(gesture.type==='node'&&gesture.moved)onSave();
+    gesture=null;
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(name,endGesture);
   viewport.addEventListener('click',e=>{
-    if(skipClick){skipClick=false;return;}
+    if(skipClick&&(e.detail||e.pointerType)){
+      if(pinching){e.preventDefault();e.stopPropagation();}
+      else skipClick=false;
+      return;
+    }
     if(e.target.closest('button,input,a,select,label'))return;
     const card=e.target.closest('.canvas-card');if(card&&ui.tool==='connect')onConnect(card.dataset.id);
     else if(!card&&!e.target.closest('.edge-hit'))onSelect(null);
-  });
+  },true);
   viewport.addEventListener('dblclick',e=>{const card=e.target.closest('.canvas-card');if(card&&!e.target.closest('input,a,button'))onEdit(card.dataset.id);const edge=e.target.closest('.edge');if(edge)onRemoveEdge(edge.dataset.edge);});
   viewport.addEventListener('keydown',e=>{const edge=e.target.closest('.edge');if(edge&&['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();onRemoveEdge(edge.dataset.edge);}if(e.key==='Enter'&&e.target.classList.contains('canvas-card')){e.preventDefault();ui.tool==='connect'?onConnect(e.target.dataset.id):onEdit(e.target.dataset.id);}});
   viewport.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(-e.deltaY*.002);else{ui.camera.x-=e.deltaX;ui.camera.y-=e.deltaY;updateCamera();}},{passive:false});

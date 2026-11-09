@@ -1,21 +1,21 @@
 import { brandMark } from './brand.js';
-import { openAccount } from './account.js?v=135-profile';
+import { openAccount } from './account.js?v=135-polish';
 import { languages,readDevicePreferences,publishAccountPreferences,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
 import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
-import { mountProjectDrag } from './project-interactions.js';
+import { mountProjectDrag } from './project-interactions.js?v=135-polish';
 import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
 import { loadReleaseLayout,saveReleaseLayout,mountReleaseDrag } from './release-interactions.js';
 import { createRelease,updateRelease,removeRelease,moveRelease,previewColumnReleases,importColumnReleases,buildChangelog,regenerateReleaseReport,saveReleaseDraft,publishRelease,releaseProgress,releaseTasks,defaultTaskRelease } from './releases.js';
 import { taskFields,bindTaskFields,readTaskFields } from './task-details.js';
-import { mountBoardTabDrag,mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js';
-import { loadSidebarPreference,saveSidebarPreference,loadWorkspaceMode,saveWorkspaceMode } from './sidebar.js';
+import { mountBoardTabDrag,mountBoardPan,mountTaskDrag,captureBoardScroll,restoreBoardScroll } from './board-interactions.js?v=135-polish';
+import { loadSidebarPreference,saveSidebarPreference,loadWorkspaceMode,saveWorkspaceMode } from './sidebar.js?v=135-polish';
 import { personalWorkspace } from './personal.js';
 import { emptyPersonal,today } from './personal-model.js';
-import { translate } from './i18n.js';
-import { uid,esc,safeUrl,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,deleteBoard,moveBoard,setTaskCompleted } from './model.js';
+import { translate } from './i18n.js?v=135-polish';
+import { uid,esc,safeUrl,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,deleteBoard,moveBoard,setTaskCompleted,taskStatus } from './model.js?v=135-polish';
 import { icon } from './icons.js';
-import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
-import { mountCanvas } from './canvas.js';
+import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js?v=135-polish';
+import { mountCanvas } from './canvas.js?v=135-polish';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const account=await openAccount();
@@ -29,7 +29,7 @@ let pointerActive=false, dragActive=false;
 addEventListener('pointerdown',()=>{pointerActive=true;});
 for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>{pointerActive=false;});
 addEventListener('dragstart',event=>{if(!event.defaultPrevented)dragActive=true;});
-addEventListener('dragend',()=>{dragActive=false;pointerActive=false;});
+for(const type of ['drop','dragend'])addEventListener(type,()=>{dragActive=false;pointerActive=false;});
 const readyForRefresh=()=>!document.hidden&&!pointerActive&&!dragActive&&!dialog()?.open&&!ui.mobileSidebar&&
  !document.querySelector('.popover-menu')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
 const sharing=account.start(next=>{
@@ -108,12 +108,22 @@ function renderView(){
   if(ui.view==='tasks')bindBoard();
   if(ui.view==='versions')releaseDragCleanup=mountReleaseDrag(view.querySelector('.release-grid'),{onMove:reorderVersion});
 }
-function reorderProject(id,beforeId){
+function reorderProject(id,beforeId,picker=false){
  const next=structuredClone(state);if(!moveProject(next,id,beforeId))return;
  const list=document.activeElement?.closest('.project-list');
  mutate(()=>{state.projects=next.projects;});
+ const menu=picker?openProjectPicker(document.querySelector('[data-action="projects-menu"]')):null;
  const selector=`[data-project-id="${CSS.escape(id)}"]`;
- document.querySelector(`${list?'.project-list':'.projects-grid'} ${selector}`)?.focus({preventScroll:true});
+ (menu||document.querySelector(list?'.project-list':'.projects-grid'))?.querySelector(selector)?.focus({preventScroll:true});
+}
+function openProjectPicker(anchor){
+ const items=orderedProjects(state).map(p=>menuItem('switch-project','folder',p.name,'',
+   `data-id="${esc(p.id)}" data-project-id="${esc(p.id)}" data-pinned="${!!p.pinned}" draggable="true" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`)).join('');
+ popover(`<div class="menu-caption">${t('selectProject')}</div>${items}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,anchor);
+ const menu=document.querySelector('.popover-menu');
+ menu.classList.add('project-picker');
+ mountProjectDrag(menu,(id,before)=>reorderProject(id,before,true),'list');
+ return menu;
 }
 function projectMenu(id,target){
  const p=state.projects.find(p=>p.id===id);if(!p)return;
@@ -249,7 +259,9 @@ function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>
 function setTaskColumn(nodeId,id,columnId,before=null){const scroll=document.querySelector('.board-scroll')?.scrollLeft||0;mutate(()=>moveTask(project(),nodeId,id,columnId,before));const board=document.querySelector('.board-scroll');if(board)board.scrollLeft=scroll;}
 function bindBoard(){
  const board=document.querySelector('.board-scroll');
- mountBoardPan(board);mountTaskDrag(board,{onOpen:(id,nodeId)=>quickTask(null,id,nodeId),onMove:setTaskColumn});
+ mountBoardPan(board);
+ mountTaskDrag(board,{onOpen:(id,nodeId)=>quickTask(null,id,nodeId),onMove:setTaskColumn,
+   isDoneInColumn:(nodeId,id,columnId)=>taskStatus(node(nodeId).items.find(task=>task.id===id),project().columns.find(column=>column.id===columnId))==='done'});
  boardTabCleanup=mountBoardTabDrag(document.querySelector('.board-tabs'),{onMove:reorderBoard});
 }
 function reorderBoard(id,beforeId){
@@ -349,7 +361,7 @@ document.addEventListener('click',e=>{
   case 'theme-menu':popover(`<div class="menu-caption">${t('theme')}</div>${['light','dark','system'].map((th,i)=>menuItem('theme',['sun','moon','monitor'][i],t(th),state.theme===th?'✓':'',`data-value="${th}" aria-pressed="${state.theme===th}"`)).join('')}`,target);break;
   case 'language-menu':popover(`<div class="menu-caption">${t('language')}</div>${languages.map(([lang,label])=>menuItem('language','globe',label,state.lang===lang?'✓':'',`data-value="${lang}" lang="${lang}" role="menuitemradio" aria-checked="${state.lang===lang}"`)).join('')}`,target);break;
   case 'switch-project':switchProject(id);break;
-  case 'projects-menu':popover(`<div class="menu-caption">${t('selectProject')}</div>${orderedProjects(state).map(p=>menuItem('switch-project','folder',p.name,'',`data-id="${esc(p.id)}"`)).join('')}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,target);break;
+  case 'projects-menu':openProjectPicker(target);break;
   case 'language':{const compact=compactPreference;state.lang=target.dataset.value;publishAccountPreferences(state,['lang']);persist();render();if(compact)document.querySelector('.compact-preferences [data-action="language-menu"]').focus();break;}
   case 'theme':{const compact=compactPreference;state.theme=target.dataset.value;publishAccountPreferences(state,['theme']);persist();render();if(compact)document.querySelector('.compact-preferences [data-action="theme-menu"]').focus();break;}
   case 'edit-node':editNode(id);break;
@@ -409,7 +421,21 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  if(e.target.matches('[data-life-check],[data-life-value]')){personal.change(e.target);return;}
  if(e.target.hasAttribute('data-release-filter')){ui.releaseFilter=e.target.value;renderView();return;}
- if(e.target.dataset.task){const item=node(e.target.dataset.node)?.items.find(t=>t.id===e.target.dataset.task);if(item){const owner=e.target.dataset.node,id=item.id;mutate(()=>setTaskCompleted(project(),owner,id,e.target.checked,state.lang));[...document.querySelectorAll('input[data-task]')].find(input=>input.dataset.task===id&&input.dataset.node===owner)?.focus({preventScroll:true});}}
+ const input=e.target;
+ if(!input.dataset.task)return;
+ const {node:owner,task:id}=input.dataset;
+ if(!node(owner)?.items.some(task=>task.id===id))return;
+ const board=input.closest('.board-scroll');
+ if(!board){mutate(()=>setTaskCompleted(project(),owner,id,input.checked));return;}
+ const scroll=captureBoardScroll(board),tabs=document.querySelector('.board-tabs').scrollLeft;
+ const restoreFocus=input.matches(':focus-visible');
+ mutate(()=>setTaskCompleted(project(),owner,id,input.checked),false);
+ renderView();
+ document.querySelector('.board-tabs').scrollLeft=tabs;
+ if(restoreFocus){
+   document.querySelector(`input[data-task="${CSS.escape(id)}"][data-node="${CSS.escape(owner)}"]`)?.focus({preventScroll:true});
+ }
+ restoreBoardScroll(document.querySelector('.board-scroll'),scroll);
 });
 document.querySelector('#import-file').addEventListener('change',async e=>{
  try{const file=e.target.files[0];if(!file)return;if(file.size>15*1024*1024)throw Error();const data=JSON.parse(await file.text());if(!validateState(data))throw Error();const shared=state.projects.filter(project=>account.shared(project.id));

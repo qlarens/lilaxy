@@ -60,7 +60,11 @@ dialog.dialog-wide { width: 720px; }
 .account-section .auth-error:empty { display: none; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .account-actions button, .sharing-row button, .sharing-row a { min-height: 44px; }
-.dialog-body .account-remove { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.account-avatar-field { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; }
+.account-avatar-field > label { flex: 1 1 150px; min-width: 0; }
+.account-avatar-field input { width: 100%; min-width: 0; }
+.account-remove { flex: none; min-height: 44px; padding-inline: 4px; color: var(--danger); font-weight: 600; }
+.account-remove:hover { text-decoration: underline; }
 .user-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .auth-accounts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .auth-accounts a { padding: 10px 0; color: var(--accent); overflow-wrap: anywhere; }
@@ -76,11 +80,6 @@ dialog.dialog-wide { width: 720px; }
 .cookie-notice p { margin: 0; font-size: 13px; line-height: 1.45; }
 .cookie-notice button { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--bg); cursor: pointer; font: inherit; }
 .cookie-notice button:hover { border-color: var(--accent); }
-.project-item { position: relative; }
-.project-list .project-drop-before::before,.project-list .project-drop-after::after { inset-inline: 3px; width: auto; height: 3px; }
-.project-list .project-drop-before::before { inset-block: 0 auto; }
-.project-list .project-drop-after::after { inset-block: auto 0; }
-.project-list .being-dragged { opacity: .45; }
 
 @media (max-width: 760px) {
   .view-header { padding-block-start: 6px; }

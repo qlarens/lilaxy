@@ -419,8 +419,14 @@ dialog:has(.md-field){width:680px}
 .project-order-grip{position:absolute;top:18px;left:16px;color:var(--muted);opacity:.6}
 .project-order-grip .icon{width:17px;height:17px}
 .project-overview-card.being-dragged{opacity:.4}
-.project-drop-before::before,.project-drop-after::after{content:'';position:absolute;inset-block:4px;width:3px;background:var(--accent);border-radius:2px;z-index:2}
-.project-drop-before::before{left:-9px}.project-drop-after::after{right:-9px}
+.project-list [data-project-id],.project-picker [data-project-id]{position:relative;cursor:grab}
+.project-list .being-dragged,.project-picker .being-dragged{opacity:.4}
+.project-drop-before::before,.project-drop-after::after{content:'';position:absolute;inset-block:4px;width:4px;background:var(--accent-strong);border-radius:3px;z-index:2;pointer-events:none}
+.project-drop-before::before{inset-inline-start:0}.project-drop-after::after{inset-inline-end:0}
+.project-drop-vertical .project-drop-before::before,.project-drop-vertical .project-drop-after::after{inset-inline:4px;width:auto;height:4px}
+.project-drop-vertical .project-drop-before::before{inset-block:0 auto}
+.project-drop-vertical .project-drop-after::after{inset-block:auto 0}
+
 .md-plain .md-toolbar{display:none}
 .md-color-menu{position:fixed;z-index:10;width:276px;max-width:calc(100vw - 16px);padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 30px #0002}
 .md-color-menu[hidden]{display:none}

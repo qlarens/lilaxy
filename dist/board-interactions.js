@@ -90,17 +90,17 @@ export function mountBoardPan(board){
 }
 
 export function captureBoardScroll(board){
-  return board?{boardId:board.dataset.board,x:board.scrollLeft,columns:[...board.querySelectorAll('.kanban-drop')].map(list=>({id:list.closest('[data-column]').dataset.column,y:list.scrollTop}))}:null;
+  return board?{boardId:board.dataset.board,x:board.scrollLeft,y:board.scrollTop,columns:[...board.querySelectorAll('.kanban-drop')].map(list=>({id:list.closest('[data-column]').dataset.column,y:list.scrollTop}))}:null;
 }
 export function restoreBoardScroll(board,snapshot){
   if(!board||!snapshot||board.dataset.board!==snapshot.boardId)return;
-  board.scrollLeft=snapshot.x;
+  board.scrollLeft=snapshot.x;board.scrollTop=snapshot.y;
   const positions=new Map(snapshot.columns.map(c=>[c.id,c.y]));
   for(const list of board.querySelectorAll('.kanban-drop'))list.scrollTop=positions.get(list.closest('[data-column]').dataset.column)||0;
 }
 
 let suppressClickUntil=0;
-export function mountTaskDrag(board,{onOpen,onMove}){
+export function mountTaskDrag(board,{onOpen,onMove,isDoneInColumn}){
  let pointer=null,source=null,list=null,point=null,before=null,frame=0,ghost=null;
  const doc=board.ownerDocument,marker=doc.createElement('div');
  marker.className='task-insert-marker';marker.setAttribute('aria-hidden','true');
@@ -109,9 +109,13 @@ export function mountTaskDrag(board,{onOpen,onMove}){
    board.querySelectorAll('.drag-over').forEach(col=>col.classList.toggle('drag-over',col===column));
    if(!column||!board.contains(column)){list=null;marker.remove();return;}
    column.classList.add('drag-over');list=column.querySelector('.kanban-drop');
-   const next=[...list.querySelectorAll('.kanban-card')].filter(card=>card!==source).find(card=>{const r=card.getBoundingClientRect();return point.y<r.top+r.height/2;});
-   before=next?{nodeId:next.dataset.node,taskId:next.dataset.taskId}:null;
-   const anchor=next||list.querySelector('.add-kanban-task');
+   const cards=[...list.querySelectorAll('.kanban-card')].filter(card=>card!==source);
+   const done=isDoneInColumn(source.dataset.node,source.dataset.taskId,column.dataset.column);
+   const group=cards.filter(card=>card.classList.contains('task-is-done')===done);
+   const next=group.find(card=>{const r=card.getBoundingClientRect();return point.y<r.top+r.height/2;});
+   const reference=next||group.at(-1);
+   before=reference?{nodeId:reference.dataset.node,taskId:reference.dataset.taskId,after:!next}:null;
+   const anchor=next||(done?cards.find(card=>!card.classList.contains('task-is-done')):null)||list.querySelector('.add-kanban-task');
    if(marker.parentNode!==list||marker.nextElementSibling!==anchor)list.insertBefore(marker,anchor);
  };
  const clean=()=>{

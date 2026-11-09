@@ -1,4 +1,4 @@
-import { mountTour, tourView } from './auth-tour.js?v=135-demo';
+import { mountLandingDemo } from './landing-demo.js?v=135-polish';
 import { icon } from './icons.js';
 import { translate } from './i18n.js';
 import { preferredLanguage,showCookies,themes,readDevicePreferences,chooseDevicePreference,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
@@ -12,7 +12,7 @@ const copy = {
     canvasTitle:'Холст проекта', canvasText:'Связывайте заметки, списки задач и ссылки, чтобы видеть, как идеи складываются в проект.',
     boardTitle:'Совместные доски задач', boardText:'Распределяйте задачи по колонкам, задавайте сроки и приглашайте участников. Изменения видны всем в проекте.',
     calendarTitle:'Личный календарь', calendarText:'Храните встречи, планы на день и рабочие смены вместе. Нажмите на дату, чтобы открыть этот день.',
-    demoTitle:'Попробуйте проект в Lilaxy', demoText:'Откройте заметку о запуске, завершите задачу и выберите день в календаре.',
+    demoTitle:'Попробуйте проект в Lilaxy', demoText:'Соберите план запуска. Добавьте бриф, задачу на проверку и дату, чтобы увидеть, как они связаны.',
     preview:'Интерактивное пространство'
   },
   uk: {
@@ -23,7 +23,7 @@ const copy = {
     canvasTitle:'Полотно проєкту', canvasText:'Поєднуйте нотатки, списки завдань і посилання, щоб бачити, як ідеї складаються в проєкт.',
     boardTitle:'Спільні дошки завдань', boardText:'Розподіляйте завдання за колонками, визначайте терміни та запрошуйте учасників. Зміни бачать усі в проєкті.',
     calendarTitle:'Особистий календар', calendarText:'Зберігайте зустрічі, плани на день і робочі зміни разом. Натисніть на дату, щоб відкрити цей день.',
-    demoTitle:'Спробуйте проєкт у Lilaxy', demoText:'Відкрийте нотатку про запуск, завершіть завдання й виберіть день у календарі.',
+    demoTitle:'Спробуйте проєкт у Lilaxy', demoText:'Складіть план запуску. Додайте бриф, завдання на перевірку й дату, щоб побачити, як вони пов’язані.',
     preview:'Інтерактивний простір'
   }
 };
@@ -32,7 +32,7 @@ const labels = [...document.querySelectorAll('[data-copy]')];
 copy.en = Object.fromEntries(labels.map(label => [label.dataset.copy, label.textContent]));
 copy.en.language = 'Language';
 const language = document.querySelector('#site-language');
-const preview = document.querySelector('[data-preview-surface]');
+const drawDemo = mountLandingDemo(document.querySelector('[data-preview-surface]'));
 const themeMenu = document.querySelector('.landing-theme');
 const themeToggle = themeMenu.querySelector('summary');
 const themeOptions = themeMenu.querySelector('.landing-theme-options');
@@ -74,12 +74,25 @@ function draw(lang) {
   document.querySelectorAll('[data-open]').forEach(link => {
     link.href = (production ? 'https://app.lilaxy.com/' : '/') + '?lang=' + lang;
   });
-  preview.innerHTML = tourView(lang, {compact:true});
-  mountTour(preview.firstElementChild, lang);
+  drawDemo(lang);
   showCookies(lang);
 }
 
 draw(preferredLanguage(readDevicePreferences().lang || queryLanguage || saved));
+
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const reveal = new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      target.dataset.reveal = 'visible';
+      reveal.unobserve(target);
+    }
+  }, {threshold:0.08});
+  document.querySelectorAll('.landing-intro-copy,.landing-section > h2,.landing-demo-intro,.landing-preview,.landing-features > article,.landing-footer-row').forEach(block => {
+    block.dataset.reveal = 'pending';
+    reveal.observe(block);
+  });
+}
 language.addEventListener('change', () => {
   chooseDevicePreference('lang',language.value);
   draw(language.value);

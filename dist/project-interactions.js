@@ -7,16 +7,19 @@ export function mountProjectDrag(container, onMove, layout = 'grid') {
   const markers = () => cards().forEach(card => card.classList.remove('project-drop-before', 'project-drop-after'));
   const place = () => {
     markers(); insertion = null;
-    const hit = container.ownerDocument.elementFromPoint(point.x, point.y)?.closest('[data-project-id]');
-    if (!hit || !container.contains(hit) || hit === source || hit.dataset.pinned !== source.dataset.pinned) return;
+    const surface = container.ownerDocument.elementFromPoint(point.x, point.y);
+    const hit = surface?.closest('[data-project-id]');
+    if (!surface || !container.contains(surface) || hit === source || (hit && hit.dataset.pinned !== source.dataset.pinned)) return;
+    const vertical = layout === 'list' || getComputedStyle(container).gridTemplateColumns.split(' ').length === 1;
     insertion = releaseDropTarget(cards().filter(card => card !== source && card.dataset.pinned === source.dataset.pinned)
-      .map(card => ({ id: card.dataset.projectId, rect: card.getBoundingClientRect() })), point, layout);
+      .map(card => ({ id: card.dataset.projectId, rect: card.getBoundingClientRect() })), point, vertical ? 'list' : 'grid');
     const target = cards().find(card => card.dataset.projectId === insertion?.targetId);
     target?.classList.add(insertion.after ? 'project-drop-after' : 'project-drop-before');
+    container.classList.toggle('project-drop-vertical', vertical);
   };
   const clean = () => {
     cancelAnimationFrame(frame); frame = null; markers(); source?.classList.remove('being-dragged');
-    source = insertion = point = null; allowed = false;
+    source = insertion = point = null; allowed = false; container.classList.remove('project-drop-vertical');
   };
   const autoScroll = () => {
     if (!source || !point) return;
@@ -41,7 +44,10 @@ export function mountProjectDrag(container, onMove, layout = 'grid') {
     event.dataTransfer.dropEffect = insertion ? 'move' : 'none';
     frame ??= requestAnimationFrame(autoScroll);
   });
-  listen('dragleave', event => { if (!container.contains(event.relatedTarget)) { markers(); insertion = null; } });
+  listen('dragleave', event => {
+    if (container.contains(container.ownerDocument.elementFromPoint(event.clientX, event.clientY))) return;
+    markers(); insertion = point = null; cancelAnimationFrame(frame); frame = null;
+  });
   listen('drop', event => {
     if (!source) return;
     event.preventDefault(); point = { x: event.clientX, y: event.clientY }; place();

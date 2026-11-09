@@ -1,7 +1,7 @@
 import {tourView,mountTour} from './auth-tour.js';
 import { esc,seed,validateState,normalizeBoards,loadState } from './model.js';
 import { openDialog } from './dialogs.js';
-import { translate } from './i18n.js?v=135-profile';
+import { translate } from './i18n.js?v=135-polish';
 import { emptyPersonal } from './personal-model.js';
 import { avatarData } from './avatar.js';
 import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js?v=135-preferences';
@@ -132,14 +132,17 @@ export async function openAccount(){
   }else banner?.remove();
  }
  function openSettings(){
+  let removeAvatar=false;
   openDialog({title:text('accountSettings'),subtitle:'@'+user.username,wide:true,t:text,body:`
    <div class="account-section">
     <h3>${text('profile')}</h3>
     <label>${text('displayName')}<input name="displayName" value="${esc(user.displayName||'')}" maxlength="100" autocomplete="nickname"></label>
     <label>${text('username')}<input name="username" value="${esc(user.username?.startsWith('user-')?'':user.username||'')}"
       maxlength="32" minlength="3" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,31}" autocomplete="username"><small>${text('usernameHint')}</small></label>
-    <label>${text('avatar')}<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"></label>
-    ${user.avatar?`<label class="account-remove"><input type="checkbox" name="removeAvatar">${text('removeAvatar')}</label>`:''}
+    <div class="account-avatar-field">
+      <label>${text('avatar')}<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"></label>
+      ${user.avatar?`<button type="button" class="account-remove" data-remove-avatar>${text('removeAvatar')}</button>`:''}
+    </div>
     <p class="auth-error" role="alert"></p>
    </div>
    <div class="account-section">
@@ -159,13 +162,19 @@ export async function openAccount(){
     button.disabled=true;
     try{
      const file=values.get('avatar');
-     const avatar=values.has('removeAvatar')?'':file?.size?await avatarData(file):user.avatar||'';
+     const avatar=removeAvatar?'':file?.size?await avatarData(file):user.avatar||'';
      user=(await api('auth/profile','PUT',{displayName:values.get('displayName'),username:values.get('username'),avatar})).user;
      canonical(user);if(form.isConnected&&dialog.open)dialog.close();decorate();
     }catch(error){form.querySelector('.auth-error').textContent=text(error.message);}
     finally{button.disabled=false;}
    }});
   const dialog=document.querySelector('#editor'),list=dialog.querySelector('[data-accounts]');
+  const fileInput=dialog.querySelector('[name=avatar]'),remove=dialog.querySelector('[data-remove-avatar]');
+  if(remove){
+   const setRemoval=value=>{removeAvatar=value;remove.textContent=text(value?'undo':'removeAvatar');};
+   remove.onclick=()=>{fileInput.value='';setRemoval(!removeAvatar);};
+   fileInput.addEventListener('change',()=>{if(fileInput.files.length)setRemoval(false);});
+  }
   dialog.querySelector('[data-add-account]').onclick=()=>leave('/?add=1');
   dialog.querySelector('[data-credentials]').onclick=openCredentials;
   dialog.querySelector('[data-logout]').onclick=()=>leave('/',true);

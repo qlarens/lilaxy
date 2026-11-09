@@ -53,6 +53,16 @@ test('invalid task metadata is rejected rather than silently imported',()=>{
   }
   assert.equal(validTaskDate('2024-02-29'),true);assert.equal(validTaskDate('2026-02-29'),false);assert.equal(validTaskDate(''),true);
 });
+test('the board groups completed tasks first while preserving order in each group',()=>{
+  const {p,a,b,column}=fixture();
+  setTaskCompleted(p,a.id,'t2',true);setTaskCompleted(p,b.id,'other',true);
+  const rendered=()=>[...boardView(p,{search:''},t).matchAll(/data-task-id="([^"]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(rendered(),['t2','other','t1','t3']);
+  moveTask(p,a.id,'t2',column.id,{nodeId:b.id,taskId:'other',after:true});
+  assert.deepEqual(rendered(),['other','t2','t1','t3']);
+  setTaskCompleted(p,a.id,'t2',false);
+  assert.deepEqual(rendered(),['other','t1','t3','t2']);
+});
 test('task controls and detail badges are accessible, compact, and escape all user content',()=>{
   const {p,a}=fixture(),item=a.items[0];Object.assign(item,{description:'<img src=x>',startDate:'2026-10-30',endDate:'2026-11-02',todos:[{id:'x',text:'<script>alert(1)</script>',done:true}]});item.text='<img src=x onerror=alert(1)>';
   const html=boardView(p,{search:''},t),fields=taskFields(item,t),badges=taskBadges(item,t);
