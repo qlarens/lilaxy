@@ -84,6 +84,8 @@ dialog.dialog-wide { width: 720px; }
 .cookie-actions button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .cookie-notice[open] { animation: none; } }
 
+.task-date-placeholder { display: none; }
+
 @media (max-width: 760px) {
   .view-header { padding-block-start: 6px; }
   .view-header .eyebrow, .view-header .view-meta { display: none; }
@@ -130,9 +132,27 @@ dialog.dialog-wide { width: 720px; }
   #editor .dialog-body :is(input, textarea, select) { max-width: 100%; }
   #editor .dialog-subtitle { max-height: none; overflow: visible; }
   .dialog-body input:not([type="checkbox"]), .dialog-body textarea, .dialog-body select { font-size: 16px; }
-  .dialog-body .task-dates input { width: 100%; min-height: 44px; box-sizing: border-box; }
-  .dialog-body .task-dates input::-webkit-date-and-time-value { text-align: start; min-height: 1em; }
-  .dialog-body .task-dates input[data-empty="true"]:not(:focus)::before { content: "—"; color: var(--muted); }
+  #editor .task-title-input { min-height: 44px; padding-block: 10px; line-height: 1.375; }
+  #editor .task-dates label { position: relative; }
+  #editor .task-dates input {
+    display: block;
+    appearance: none;
+    height: 44px;
+    padding-block: 0;
+    line-height: normal;
+  }
+  #editor .task-dates input::-webkit-date-and-time-value { text-align: start; }
+  #editor .task-dates input[data-empty="true"]:not(:focus) + .task-date-placeholder {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    inset-inline-start: 13px;
+    bottom: 0;
+    height: 44px;
+    font-size: 16px;
+    color: var(--muted);
+    pointer-events: none;
+  }
   #editor .md-visual .tiptap {
     min-height: 140px;
     max-height: none;
@@ -169,7 +189,6 @@ dialog.dialog-wide { width: 720px; }
   }
   #editor .dialog-footer > div { flex-wrap: wrap; }
   #editor .dialog-footer button { min-height: 44px; }
-  #editor .dialog-body .task-dates input { display: block; appearance: none; }
 }
 .auth-card .auth-switch, .auth-languages :is(summary, button) { color: var(--accent-strong); }
 :root[data-theme="dark"] .auth-error { color: #ff9daa; }

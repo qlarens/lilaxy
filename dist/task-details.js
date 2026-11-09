@@ -12,10 +12,10 @@ function todoRow(todo,t){
   return `<div class="task-todo-row" data-todo-id="${esc(todo.id)}"><input type="checkbox" class="todo-done" ${todo.done?'checked':''} aria-label="${t('completeSubtask')}"/><input class="todo-text" value="${esc(todo.text)}" maxlength="1000" aria-label="${t('subtaskTitle')}" placeholder="${t('subtaskTitle')}"/><span class="todo-completed-label">${t('subtaskDone')}</span><button type="button" class="icon-button" data-remove-todo aria-label="${t('removeSubtask')}" title="${t('removeSubtask')}">${icon('close')}</button></div>`;
 }
 export function taskFields(task,t,p={releases:[],boards:[]}){
-  return `<label>${t('taskTitle')}<textarea class="task-title-input" name="text" rows="2" maxlength="1000" required autofocus>${esc(task.text||'')}</textarea></label>
+  return `<label>${t('taskTitle')}<textarea class="task-title-input" name="text" rows="1" maxlength="1000" required autofocus>${esc(task.text||'')}</textarea></label>
     <label class="task-complete-label"><input type="checkbox" name="completed" ${task.status==='done'?'checked':''}/><span>${t('taskCompleted')}</span></label>
     ${taskReleaseFields(task,p,t)}
-    <div class="task-dates"><label>${t('startDate')}<input type="date" name="startDate" value="${esc(task.startDate||'')}"/></label><label>${t('endDate')}<input type="date" name="endDate" value="${esc(task.endDate||'')}"/></label></div>
+    <div class="task-dates"><label>${t('startDate')}<input type="date" name="startDate" value="${esc(task.startDate||'')}"/><span class="task-date-placeholder" aria-hidden="true">—</span></label><label>${t('endDate')}<input type="date" name="endDate" value="${esc(task.endDate||'')}"/><span class="task-date-placeholder" aria-hidden="true">—</span></label></div>
     ${markdownField(task.description,t)}
     <fieldset class="task-todos"><legend>${t('subtasks')} <span class="task-todo-count"></span></legend><div class="task-todo-list">${(task.todos||[]).map(todo=>todoRow(todo,t)).join('')}</div><button type="button" class="text-button" data-add-todo>${icon('plus')}${t('addSubtask')}</button></fieldset>`;
 }
