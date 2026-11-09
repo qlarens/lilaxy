@@ -3,7 +3,7 @@ import { coloredTextContent, renderColoredText } from './text-colors.js';
 import { releaseOptions } from './release-views.js';
 import { previewColumnReleases,boardReleaseSummaries } from './releases.js';
 import { taskBadges } from './task-details.js';
-import { sidebarView } from './sidebar.js?v=135-polish';
+import { sidebarView } from './sidebar.js';
 import { personalShell } from './personal-views.js';
 import { icon } from './icons.js';
 import { esc, safeUrl, progress, allTasks, columnStatus, activeBoard, boardColumns, boardColors, boardIcons, columnTasks, boardProgress } from './model.js';

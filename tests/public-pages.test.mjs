@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer,request} from 'node:http';
-import {serveStatic} from '../server/static.mjs';
+import {copyFile,mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {createStaticHandler,serveStatic} from '../server/static.mjs';
 import {tourView} from '../dist/auth-tour.js';
 import {createHash} from 'node:crypto';
 import {createHomeRedirect} from '../server/sessions.mjs';
@@ -121,4 +124,48 @@ test('signed-in visitors go straight to their account while guests see the home 
   assert.equal(lookups,before);
   unavailable=true;
   assert.equal((await get('lilaxy.com',primary)).status,200);
+});
+
+test('refresh uses the new release for pages, assets and module imports',async t=>{
+  const temporary=await mkdtemp(path.join(tmpdir(),'lilaxy-releases-'));
+  t.after(()=>rm(temporary,{recursive:true,force:true}));
+  const first='a'.repeat(40),second='b'.repeat(40);
+  const createRelease=async sha=>{
+    const dist=path.join(temporary,'releases',sha,'dist');
+    await mkdir(dist,{recursive:true});
+    for(const page of ['index.html','landing.html'])await copyFile(new URL('../dist/'+page,import.meta.url),path.join(dist,page));
+    await writeFile(path.join(dist,'app.js'),"import './chunk.js';");
+    await writeFile(path.join(dist,'chunk.js'),"export default '"+sha+"';");
+    return createStaticHandler(dist);
+  };
+  let handle=await createRelease(first);
+  const next=await createRelease(second);
+  const server=createServer((req,res)=>handle(req,res,decodeURIComponent(new URL(req.url,'http://localhost').pathname)));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+  const base='http://127.0.0.1:'+server.address().port;
+  const oldPage=await fetch(base+'/@studio');
+  assert.equal(oldPage.headers.get('cache-control'),'no-store');
+  const oldEntry=new URL((await oldPage.text()).match(/src="([^"]+\/app\.js)"/)[1],base);
+  assert.equal(oldEntry.pathname,'/_assets/'+first+'/app.js');
+
+  handle=next;
+  for(const [route,entry] of [['/','app.js'],['/@studio','app.js'],['/register','app.js'],['/welcome','landing.js']]){
+    const page=await fetch(base+route);
+    assert.equal(page.headers.get('cache-control'),'no-store');
+    const html=await page.text();
+    for(const asset of [entry,'styles.css','logo.svg','apple-touch-icon.png']){
+      assert.ok(html.includes('="/_assets/'+second+'/'+asset+'"'));
+    }
+    if(route==='/register')assert.ok(html.includes('href="https://lilaxy.com/register"'));
+  }
+  for(const sha of [first,second]){
+    const entry=new URL('/_assets/'+sha+'/app.js',base);
+    const module=await fetch(entry);
+    assert.equal(module.headers.get('cache-control'),'public, max-age=31536000, immutable');
+    const dependency=(await module.text()).match(/import '([^']+)'/)[1];
+    assert.equal(await (await fetch(new URL(dependency,entry))).text(),"export default '"+sha+"';");
+  }
+  for(const asset of ['index.html','missing.js','..%2f..%2f'+first+'%2fdist%2fchunk.js']){
+    assert.ok([403,404].includes((await fetch(base+'/_assets/'+second+'/'+asset)).status));
+  }
 });

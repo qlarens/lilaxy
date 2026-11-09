@@ -1,7 +1,7 @@
-import { mountLandingDemo } from './landing-demo.js?v=135-polish';
+import { mountLandingDemo } from './landing-demo.js';
 import { icon } from './icons.js';
 import { translate } from './i18n.js';
-import { preferredLanguage,showCookies,themes,readDevicePreferences,chooseDevicePreference,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
+import { preferredLanguage,showCookies,themes,readDevicePreferences,chooseDevicePreference,watchDevicePreferences,resolveTheme } from './preferences.js';
 
 const copy = {
   ru: {

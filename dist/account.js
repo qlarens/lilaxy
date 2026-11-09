@@ -1,10 +1,10 @@
 import {tourView,mountTour} from './auth-tour.js';
 import { esc,seed,validateState,normalizeBoards,loadState } from './model.js';
 import { openDialog } from './dialogs.js';
-import { translate } from './i18n.js?v=135-polish';
+import { translate } from './i18n.js';
 import { emptyPersonal } from './personal-model.js';
 import { avatarData } from './avatar.js';
-import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js?v=135-preferences';
+import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js';
 import { collaborationDialogs } from './sharing.js';
 import { workspaceSync } from './workspace-sync.js';
 const copy={
