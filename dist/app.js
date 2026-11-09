@@ -1,6 +1,6 @@
 import { brandMark } from './brand.js';
-import { openAccount } from './account.js';
-import { languages } from './preferences.js';
+import { openAccount } from './account.js?v=135-preferences';
+import { languages,readDevicePreferences,publishAccountPreferences,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
 import { orderedProjects, moveProject, setProjectPinned } from './project-order.js';
 import { mountProjectDrag } from './project-interactions.js';
 import { versionsView,releaseEditorFields,releaseImportFields,releaseDateFields } from './release-views.js';
@@ -30,21 +30,35 @@ addEventListener('pointerdown',()=>{pointerActive=true;});
 for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>{pointerActive=false;});
 addEventListener('dragstart',event=>{if(!event.defaultPrevented)dragActive=true;});
 addEventListener('dragend',()=>{dragActive=false;pointerActive=false;});
+const readyForRefresh=()=>!document.hidden&&!pointerActive&&!dragActive&&!dialog()?.open&&!ui.mobileSidebar&&
+ !document.querySelector('.popover-menu')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
 const sharing=account.start(next=>{
  const previous=state.activeProject;
  state=next;undoStack=[];
  if(previous!==state.activeProject||!state.projects.some(p=>p.id===previous)){ui.camera.initialized=false;ui.selected=null;ui.releaseId='';ui.releaseFilter='';}
  render();
-},()=>!document.hidden&&!pointerActive&&!dragActive&&!dialog()?.open&&!ui.mobileSidebar&&
- !document.querySelector('.popover-menu')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'));
+},readyForRefresh);
 const project=()=>state.projects.find(p=>p.id===state.activeProject);
 const node=id=>project().nodes.find(n=>n.id===id);
 const dialog=()=>document.querySelector('#editor');
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 const personal=personalWorkspace({state:()=>state,t,mutate:mutatePersonal,confirm:confirmAction,redraw:renderView,notify:toast});
-function applyTheme(){document.documentElement.dataset.theme=state.theme==='system'?(systemTheme.matches?'dark':'light'):state.theme;document.documentElement.lang=state.lang;document.title=`Lilaxy — ${t(ui.mode==='personal'?ui.view:'workspace')}`;}
+function applyTheme(){
+ document.documentElement.dataset.theme=resolveTheme(state.theme,systemTheme.matches);
+ document.documentElement.lang=state.lang;
+ document.title=`Lilaxy — ${t(ui.mode==='personal'?ui.view:'workspace')}`;
+ if(!document.hidden&&document.hasFocus())publishAccountPreferences(state);
+}
 systemTheme.addEventListener('change',applyTheme);
 function persist(){account.save(state);ui.storageError=false;applyTheme();}
+function applyDeviceChoices(redraw=true){
+ if(!document.hasFocus()||!readyForRefresh())return;
+ const pending=readDevicePreferences(true);
+ const changed=Object.entries(pending).some(([name,value])=>state[name]!==value);
+ Object.assign(state,pending);
+ publishAccountPreferences(state,Object.keys(pending));
+ if(changed){persist();if(redraw)render();}
+}
 function remember(){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();}
 function mutate(fn,redraw=true){remember();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function mutatePersonal(fn,removed=false){
@@ -336,8 +350,8 @@ document.addEventListener('click',e=>{
   case 'language-menu':popover(`<div class="menu-caption">${t('language')}</div>${languages.map(([lang,label])=>menuItem('language','globe',label,state.lang===lang?'✓':'',`data-value="${lang}" lang="${lang}" role="menuitemradio" aria-checked="${state.lang===lang}"`)).join('')}`,target);break;
   case 'switch-project':switchProject(id);break;
   case 'projects-menu':popover(`<div class="menu-caption">${t('selectProject')}</div>${orderedProjects(state).map(p=>menuItem('switch-project','folder',p.name,'',`data-id="${esc(p.id)}"`)).join('')}<div class="menu-divider"></div>${menuItem('new-project','plus',t('newProject'))}`,target);break;
-  case 'language':{const compact=compactPreference;state.lang=target.dataset.value;persist();render();if(compact)document.querySelector('.compact-preferences [data-action="language-menu"]').focus();break;}
-  case 'theme':{const compact=compactPreference;state.theme=target.dataset.value;persist();render();if(compact)document.querySelector('.compact-preferences [data-action="theme-menu"]').focus();break;}
+  case 'language':{const compact=compactPreference;state.lang=target.dataset.value;publishAccountPreferences(state,['lang']);persist();render();if(compact)document.querySelector('.compact-preferences [data-action="language-menu"]').focus();break;}
+  case 'theme':{const compact=compactPreference;state.theme=target.dataset.value;publishAccountPreferences(state,['theme']);persist();render();if(compact)document.querySelector('.compact-preferences [data-action="theme-menu"]').focus();break;}
   case 'edit-node':editNode(id);break;
   case 'new-project':editProject();break;
   case 'project-menu':projectMenu(id,target);break;
@@ -419,5 +433,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&ui.view==='personalToday'&&!dialog().open&&document.querySelector('[data-dashboard-date]')?.dataset.dashboardDate!==today())renderView();
 });
+applyDeviceChoices(false);
 render();
+watchDevicePreferences(applyDeviceChoices);
 if(account.loadError)toast(t('storageError'));

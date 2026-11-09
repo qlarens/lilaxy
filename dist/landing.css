@@ -11,6 +11,45 @@ body.landing { overflow: auto; color: var(--text); background: var(--bg); }
 .landing-brand { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; color: var(--text); font-size: 23px; font-weight: 750; letter-spacing: -.04em; }
 .landing-brand svg { width: 28px; height: 28px; color: var(--accent-strong); }
 .landing-actions,.landing-cta { display: flex; align-items: center; gap: 12px; }
+.landing-theme { position: relative; z-index: 2; }
+.landing-theme summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.landing-theme summary::-webkit-details-marker { display: none; }
+.landing-theme summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.landing-theme .icon { width: 16px; height: 16px; }
+.landing-theme-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 152px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.landing-theme-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  text-align: start;
+  white-space: nowrap;
+}
+.landing-theme-options button:is(:hover,[aria-pressed="true"]) { background: var(--accent-soft); color: var(--accent-strong); }
 .landing-actions select {
   appearance: none;
   min-height: 44px;
@@ -84,6 +123,9 @@ body.landing { overflow: auto; color: var(--text); background: var(--bg); }
 @media (max-width: 380px) {
   .landing-brand { font-size: 20px; }
   .landing-brand svg { width: 24px; height: 24px; }
+  .landing-header-row { gap: 8px; }
   .landing-actions { gap: 6px; }
+  .landing-actions select { width: 88px; padding-inline: 4px; }
+  .landing-actions .primary-button { padding-inline: 9px; }
   .landing .demo-tour .tour-tabs button .icon { display: none; }
 }

@@ -1,6 +1,7 @@
 import { mountTour, tourView } from './auth-tour.js?v=135-home';
 import { icon } from './icons.js';
-import { preferredLanguage, showCookies } from './preferences.js';
+import { translate } from './i18n.js';
+import { preferredLanguage,showCookies,themes,readDevicePreferences,chooseDevicePreference,watchDevicePreferences,resolveTheme } from './preferences.js?v=135-preferences';
 
 const copy = {
   ru: {
@@ -34,10 +35,16 @@ copy.en.chapters = 'Demo chapters';
 const language = document.querySelector('#site-language');
 const preview = document.querySelector('[data-preview-surface]');
 const film = document.querySelector('video');
+const themeMenu = document.querySelector('.landing-theme');
+const themeToggle = themeMenu.querySelector('summary');
+const themeOptions = themeMenu.querySelector('.landing-theme-options');
+const themeIcons = {system:'monitor',light:'sun',dark:'moon'};
+let theme = readDevicePreferences().theme || 'system';
+let currentLanguage;
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const themeColor = document.querySelector('meta[name=theme-color]');
 function applyTheme() {
-  document.documentElement.dataset.theme = systemTheme.matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = resolveTheme(theme,systemTheme.matches);
   themeColor.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 }
 applyTheme();
@@ -48,7 +55,18 @@ const queryLanguage = new URLSearchParams(location.search).get('lang');
 let saved;
 try { saved = localStorage.getItem('lilaxy.site.lang'); } catch {}
 
+function drawThemeMenu() {
+  const label = translate(currentLanguage,'theme');
+  themeToggle.innerHTML = icon(themeIcons[theme]);
+  themeToggle.setAttribute('aria-label',label+' · '+translate(currentLanguage,theme));
+  themeOptions.setAttribute('aria-label',label);
+  themeOptions.innerHTML = themes.map(value =>
+    `<button type="button" data-theme-choice="${value}" aria-pressed="${value===theme}">${icon(themeIcons[value])}${translate(currentLanguage,value)}</button>`).join('');
+}
+
 function draw(lang) {
+  currentLanguage = lang;
+  drawThemeMenu();
   const strings = copy[lang];
   language.value = lang;
   language.setAttribute('aria-label', strings.language);
@@ -67,10 +85,35 @@ function draw(lang) {
   showCookies(lang);
 }
 
-draw(preferredLanguage(queryLanguage || saved));
+draw(preferredLanguage(readDevicePreferences().lang || queryLanguage || saved));
 language.addEventListener('change', () => {
-  try { localStorage.setItem('lilaxy.site.lang', language.value); } catch {}
+  chooseDevicePreference('lang',language.value);
   draw(language.value);
+});
+themeMenu.hidden = false;
+themeMenu.addEventListener('click', event => {
+  const option = event.target.closest('[data-theme-choice]');
+  if (!option) return;
+  theme = option.dataset.themeChoice;
+  chooseDevicePreference('theme',theme);
+  applyTheme();
+  drawThemeMenu();
+  themeMenu.open = false;
+  themeToggle.focus();
+});
+themeMenu.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !themeMenu.open) return;
+  themeMenu.open = false;
+  themeToggle.focus();
+});
+watchDevicePreferences(() => {
+  const saved = readDevicePreferences();
+  if (saved.theme && saved.theme !== theme) {
+    theme = saved.theme;
+    applyTheme();
+    drawThemeMenu();
+  }
+  if (saved.lang && saved.lang !== currentLanguage) draw(saved.lang);
 });
 
 

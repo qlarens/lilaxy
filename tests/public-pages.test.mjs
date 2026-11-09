@@ -47,7 +47,7 @@ test('production hosts separate the landing, username paths and video',async t=>
   const app=await onHost('app.lilaxy.com','/@studio');
   assert.equal(app.status,200);
   assert.match(app.headers.get('x-robots-tag'),/noindex/);
-  assert.match(app.body.toString(),/<script type="module" src="\/app.js"/);
+  assert.match(app.body.toString(),/<script type="module" src="\/app\.js(?:\?[^"]*)?"/);
   const video=await onHost('lilaxy.com','/media/lilaxy-tour.webm',{Range:'bytes=0-3'});
   assert.equal(video.status,206);
   assert.equal(video.headers.get('content-type'),'video/webm');

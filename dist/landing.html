@@ -11,12 +11,15 @@
   <meta property="og:image" content="https://lilaxy.com/media/canvas.webp">
   <link rel="canonical" href="https://lilaxy.com/">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
-  <script>document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
+  <script>
+    const theme = document.cookie.match(/(?:^|;\s*)lilaxy_theme=!?(light|dark)(?:;|$)/)?.[1];
+    document.documentElement.dataset.theme=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  </script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/account.css">
-  <link rel="stylesheet" href="/landing.css?v=135-header">
+  <link rel="stylesheet" href="/landing.css?v=135-preferences">
   <title>Lilaxy — Projects and personal plans</title>
-  <script type="module" src="/landing.js?v=135-header"></script>
+  <script type="module" src="/landing.js?v=135-preferences"></script>
 </head>
 <body class="landing">
   <a href="#main" class="landing-skip" data-copy="skip">Skip to content</a>
@@ -24,6 +27,10 @@
     <div class="landing-wrap landing-header-row">
       <a class="landing-brand" href="/" aria-label="Lilaxy"><svg viewBox="0 0 29 29" aria-hidden="true"><use href="/logo.svg#lilaxy-mark"></use></svg>Lilaxy</a>
       <div class="landing-actions">
+        <details class="landing-theme" hidden>
+          <summary aria-label="Color theme"></summary>
+          <div class="landing-theme-options" role="group" aria-label="Color theme"></div>
+        </details>
         <select id="site-language" aria-label="Language"><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="uk" lang="uk">Українська</option></select>
         <a class="primary-button" href="https://app.lilaxy.com/" data-open data-copy="login">Sign in</a>
       </div>

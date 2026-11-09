@@ -4,7 +4,7 @@ import { openDialog } from './dialogs.js';
 import { translate } from './i18n.js';
 import { emptyPersonal } from './personal-model.js';
 import { avatarData } from './avatar.js';
-import { languages,preferredLanguage,showCookies } from './preferences.js';
+import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js?v=135-preferences';
 import { collaborationDialogs } from './sharing.js';
 import { workspaceSync } from './workspace-sync.js';
 const copy={
@@ -22,11 +22,12 @@ copy.en.origin='Sign-in is unavailable at this address. Open app.lilaxy.com and 
 copy.ru.origin='Вход с этого адреса недоступен. Откройте app.lilaxy.com и попробуйте снова.';
 copy.uk.origin='Вхід із цієї адреси недоступний. Відкрийте app.lilaxy.com і спробуйте ще раз.';
 const requested=new URLSearchParams(location.search).get('lang');
-let lang=preferredLanguage(requested),expectedUser;
+let savedLanguage;
+try{savedLanguage=localStorage.getItem('lilaxy.auth.lang');}catch{}
+let lang=preferredLanguage(requested||readDevicePreferences().lang||savedLanguage),expectedUser;
 const authTheme=matchMedia('(prefers-color-scheme: dark)');
-const applyAuthTheme=()=>{if(!expectedUser)document.documentElement.dataset.theme=authTheme.matches?'dark':'light';};
-try{if(!requested)lang=preferredLanguage(localStorage.getItem('lilaxy.auth.lang'));}catch{}
-applyAuthTheme();authTheme.addEventListener('change',applyAuthTheme);showCookies(lang);
+const applyAuthTheme=()=>{if(!expectedUser)document.documentElement.dataset.theme=resolveTheme(readDevicePreferences().theme,authTheme.matches);};
+applyAuthTheme();authTheme.addEventListener('change',applyAuthTheme);addEventListener('focus',applyAuthTheme);showCookies(lang);
 const text=key=>copy[lang][key]||copy.ru[key]||translate(lang,key);
 const accountPath=user=>'/@'+encodeURIComponent(user.username||'user-'+user.id);
 const currentHandle=()=>location.pathname.startsWith('/@')?decodeURIComponent(location.pathname.slice(2)).toLowerCase():'';
@@ -49,7 +50,7 @@ async function signIn(){
   const finish=user=>{removeEventListener('popstate',onHistory);canonical(user);resolve(user);};
   function draw(values={}){
    document.querySelector('#app').innerHTML=`<main class="auth-page auth-page-showcase"><div class="auth-layout auth-showcase-layout"><section class="auth-card"><a class="auth-brand" href="${home}">Lilaxy</a><h1 class="auth-title">${text(mode==='register'?'register':'welcome')}</h1><p>${text('hint')}</p><details class="auth-languages"><summary aria-label="${text('language')}">${lang==='uk'?'UA':lang.toUpperCase()}</summary><div class="auth-language-list">${languages.map(([l,name])=>`<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${lang===l}">${name}</button>`).join('')}</div></details><form><label>${text('email')}<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>${text('password')}<input type="password" name="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="12" maxlength="128" required></label><p class="auth-error" role="alert"></p><button class="primary-button" type="submit">${text(mode)}</button></form><a class="auth-switch" href="${mode==='login'?'/register':'/'}">${text(mode==='login'?'register':'login')}</a>${accounts.length ? `<nav class="auth-accounts" aria-label="${text('accounts')}">${accounts.map(user=>`<a href="${accountPath(user)}">${esc(user.displayName||user.email)}</a>`).join('')}</nav>` : ''} </section>${tourView(lang)}</div></main>`;
-   document.querySelectorAll('[data-lang]').forEach(el=>el.onclick=()=>{const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));lang=el.dataset.lang;try{localStorage.setItem('lilaxy.auth.lang',lang);}catch{}draw(values);});
+   document.querySelectorAll('[data-lang]').forEach(el=>el.onclick=()=>{const values=Object.fromEntries(new FormData(document.querySelector('.auth-card form')));lang=el.dataset.lang;chooseDevicePreference('lang',lang);draw(values);});
    for(const [name,value] of Object.entries(values))document.querySelector('.auth-card [name="'+name+'"]').value=value;
    document.documentElement.lang=lang;showCookies(lang);
    document.querySelector('.auth-languages').addEventListener('keydown',event=>{if(event.key==='Escape')event.currentTarget.open=false;});
@@ -65,7 +66,7 @@ async function signIn(){
   }draw();
  });
 }
-function fresh(){const state=seed();state.lang=lang;state.theme='system';state.personal=emptyPersonal();state.projects=state.projects.slice(0,1);const p=state.projects[0];p.name=text('project');p.description='';p.nodes=[];p.edges=[];p.releases=[];return normalizeBoards(state);}
+function fresh(){const state=seed();state.lang=lang;state.theme=readDevicePreferences().theme||'system';state.personal=emptyPersonal();state.projects=state.projects.slice(0,1);const p=state.projects[0];p.name=text('project');p.description='';p.nodes=[];p.edges=[];p.releases=[];return normalizeBoards(state);}
 async function initialState(){
  let previous;try{previous=JSON.parse(localStorage.getItem('dash.workspace.v1'));if(!validateState(previous))previous=null;}catch{}
  if(!previous)return fresh();
