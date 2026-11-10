@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seed,validateState,loadState,progress,reconcileTasks,safeUrl,esc,createNode } from '../dist/model.js';
+import { strokeArt,strokePath } from '../dist/canvas-tools.js';
 import { languages } from '../dist/i18n.js';
 test('workspace survives an export/import round trip',()=>{const state=seed();assert.equal(validateState(state),true);const restored=loadState({getItem:()=>JSON.stringify(state)});assert.deepEqual(restored.state,state);assert.equal(restored.error,undefined);});
 test('corrupt storage returns a usable workspace and reports failure',()=>{const result=loadState({getItem:()=>'{broken'});assert.equal(result.error,true);assert.equal(validateState(result.state),true);assert.equal(loadState({getItem:()=>{throw Error('denied');}}).error,true);});
@@ -32,12 +33,19 @@ test('canvas locks and sticker choices survive a workspace round trip',()=>{
 test('canvas text, ink and styled connections survive round trips with bounded data',()=>{
   const state=seed(),project=state.projects[0];
   const text={...createNode('text','Label'),body:'My label',ink:'rose',fill:'amber'};
-  const stroke={...createNode('stroke','Marker'),width:40,height:35,ink:'teal',brush:'marker',points:[[12,12],[28,23]]};
+  const stroke={...createNode('stroke','Marker'),width:40,height:35,ink:'teal',brush:'marker',strokeWidth:13,points:[[12,12],[28,23]]};
   const edge={id:'label-link',from:text.id,to:project.nodes[0].id,style:'longDash'};
   project.nodes.push(text,stroke);project.edges.push(edge);
   assert.equal(validateState(state),true);
   assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
-  for(const [target,key,value] of [[text,'ink','url(unsafe)'],[stroke,'points',[[12,12],[41,12]]],[edge,'style','unknown']]){
+  for(const [target,key,value] of [[text,'ink','url(unsafe)'],[stroke,'points',[[12,12],[41,12]]],[stroke,'strokeWidth',99],[edge,'style','unknown']]){
     const previous=target[key];target[key]=value;assert.equal(validateState(state),false);target[key]=previous;
   }
+});
+
+test('smoothed ink retains endpoints and legacy brushes retain default widths',()=>{
+  const points=[[0,0],[4,8],[10,4],[12,0]];
+  assert.equal(strokePath(points),'M0,0 Q4,8 7,6 Q10,4 11,2 L12,0');
+  assert.match(strokeArt(points,'teal','marker'),/stroke-width="5"/);
+  assert.match(strokeArt(points,'teal','highlighter',37),/stroke-width="37"/);
 });

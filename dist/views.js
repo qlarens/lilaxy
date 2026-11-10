@@ -30,7 +30,7 @@ export function nodeCard(n,p,t,selected) {
   const id=`data-id="${esc(n.id)}"`;
   const pin=p.canvasLocked?'':button('pin-canvas-object','pushpin',t(n.canvasPinned?'unpinCanvasObject':'pinCanvasObject'),`${id} aria-pressed="${!!n.canvasPinned}"`);
   if(n.type==='stroke'||n.type==='sticker'){
-    const art=n.type==='sticker'?stickerArt(n.sticker):`<svg viewBox="0 0 ${n.width} ${n.height}" aria-hidden="true">${strokeArt(n.points,n.ink,n.brush)}</svg>`;
+    const art=n.type==='sticker'?stickerArt(n.sticker):`<svg viewBox="0 0 ${n.width} ${n.height}" aria-hidden="true">${strokeArt(n.points,n.ink,n.brush,n.strokeWidth)}</svg>`;
     const remove=p.canvasLocked?'':button('delete-node','trash',t('delete'),id);
     return `<article class="${classes}" ${attrs}><div class="card-drag">${art}</div>
       ${p.canvasLocked?'':`<div class="canvas-sticker-actions">${pin}${remove}</div>`}</article>`;

@@ -151,3 +151,7 @@ Object.assign(uk,{"activeSessions":"Активні сеанси","trustedSession
 Object.assign(ru,{canvas_eraser:'Ластик',canvasEraseHint:'Проведите ластиком по штриху, чтобы убрать его.'});
 Object.assign(uk,{canvas_eraser:'Гумка',canvasEraseHint:'Проведіть гумкою по штриху, щоб прибрати його.'});
 Object.assign(en,{canvas_eraser:'Eraser',canvasEraseHint:'Drag over a stroke to erase it.'});
+
+ru.canvasThickness='Толщина';
+uk.canvasThickness='Товщина';
+en.canvasThickness='Width';

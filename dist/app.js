@@ -18,13 +18,13 @@ import { uid,esc,safeUrl,validateState,createNode,reconcileTasks,normalizeBoards
 import { icon } from './icons.js';
 import { shell,canvasView,nodeCard,empty,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
-import { canvasColors,drawingColor,drawingTools,inkTools,edgeStyles } from './canvas-tools.js';
+import { canvasColors,drawingColor,drawingTools,inkTools,edgeStyles,brushWidths,validBrushWidth } from './canvas-tools.js';
 import { stickerIds,stickerArt } from './canvas-stickers.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const account=await openAccount();
 let state=account.state,canvasApi={},toastTimer,searchTimer,undoStack=[],pendingImport,releaseDragCleanup,boardTabCleanup,projectDragCleanup,sidebarDragCleanup;
-const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,selectedEdge:null,drawColor:'violet',releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:account.loadError,camera:{x:0,y:0,zoom:1,initialized:false}};
+const ui={view:'canvas',search:'',selected:'center',tool:'select',connectFrom:null,mobileSidebar:false,selectedEdge:null,drawColor:'violet',brushWidths:Object.fromEntries(drawingTools.map(tool=>[tool,brushWidths[tool].initial])),releaseId:'',releaseFilter:'',releaseDrafts:{},releaseLayout:loadReleaseLayout(localStorage),sidebarMinimised:loadSidebarPreference(localStorage),storageError:account.loadError,camera:{x:0,y:0,zoom:1,initialized:false}};
 ui.mode=loadWorkspaceMode(localStorage);
 ui.projectView='canvas';
 if(ui.mode==='personal')ui.view='personalToday';
@@ -266,16 +266,27 @@ function drawingMenu(anchor){
     `data-value="${tool}" aria-pressed="${ui.tool===tool}"`)).join('');
   const colors=canvasColors.map(key=>`<button type="button" class="drawing-swatch" data-action="draw-color" data-value="${key}"
     style="--swatch:${drawingColor(key)}" aria-label="${t('palette'+key)}" title="${t('palette'+key)}" aria-pressed="${ui.drawColor===key}"></button>`).join('');
-  popover(`<div class="menu-caption">${t('canvasDraw')}</div>${tools}<div class="drawing-colors">${colors}</div>`,anchor);
+  const widths=drawingTools.map(tool=>{
+    const {min,max}=brushWidths[tool],width=ui.brushWidths[tool];
+    return `<label class="drawing-width"><span>${t('canvas_'+tool)} · ${t('canvasThickness')}</span>
+      <input type="range" data-brush-width="${tool}" min="${min}" max="${max}" value="${width}">
+      <output>${width} px</output></label>`;
+  }).join('');
+  popover(`<div class="menu-caption">${t('canvasDraw')}</div>${tools}<div class="drawing-colors">${colors}</div><div class="drawing-widths">${widths}</div>`,anchor);
+  const menu=document.querySelector('#popover .popover-menu');
+  menu.classList.add('drawing-menu');
+  const below=anchor.getBoundingClientRect().bottom+8;
+  menu.style.top=Math.max(8,Math.min(below,innerHeight-menu.offsetHeight-8))+'px';
 }
-function saveStroke({points,color,tool}){
+function saveStroke({points,color,tool,width:strokeWidth}){
   const p=project();
   if(p.canvasLocked||p.nodes.length>=2000)return toast(t(p.canvasLocked?'canvasLocked':'canvasObjectLimit'));
   const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
-  const x=Math.min(...xs)-12,y=Math.min(...ys)-12;
-  const width=Math.max(...xs)-x+12,height=Math.max(...ys)-y+12;
+  const padding=Math.ceil(strokeWidth/2)+2;
+  const x=Math.min(...xs)-padding,y=Math.min(...ys)-padding;
+  const width=Math.max(...xs)-x+padding,height=Math.max(...ys)-y+padding;
   if(width>20000||height>20000||Math.abs(x)>100000||Math.abs(y)>100000)return;
-  const item={...createNode('stroke',t('canvas_'+tool),x,y),width,height,ink:color,brush:tool,
+  const item={...createNode('stroke',t('canvas_'+tool),x,y),width,height,ink:color,brush:tool,strokeWidth,
     points:points.map(([px,py])=>[px-x,py-y])};
   remember({projectId:p.id,added:[item.id],removed:[],edges:[]});
   const index=p.nodes.push(item)-1;
@@ -628,6 +639,11 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('input',e=>{
+ const tool=e.target.dataset.brushWidth,width=Number(e.target.value);
+ if(tool&&validBrushWidth(tool,width)){
+   ui.brushWidths[tool]=width;
+   e.target.nextElementSibling.value=width+' px';
+ }
  if(e.target.dataset.releaseReport){ui.releaseDrafts[e.target.dataset.releaseReport]=e.target.value;}
  if(e.target.id==='search'){clearTimeout(searchTimer);ui.search=e.target.value;searchTimer=setTimeout(()=>ui.view==='canvas'?filterCanvas():renderView(),100);}
  if(e.target.validity?.customError)e.target.setCustomValidity('');

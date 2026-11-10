@@ -1,4 +1,4 @@
-import { drawingTools,strokeArt } from './canvas-tools.js';
+import { drawingTools,strokeArt,strokePath } from './canvas-tools.js';
 import { esc } from './model.js';
 export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemoveEdge,onStroke,onErase,renderStroke,renderEmpty}) {
   const viewport=document.querySelector('#canvas-viewport'),world=document.querySelector('#canvas-world'),svg=document.querySelector('#connections');
@@ -48,7 +48,19 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
   }
   function worldPoint(e){
     const rect=viewport.getBoundingClientRect(),camera=ui.camera;
-    return [Math.round((e.clientX-rect.left-camera.x)/camera.zoom),Math.round((e.clientY-rect.top-camera.y)/camera.zoom)];
+    const quarter=value=>Math.round(value*4)/4;
+    return [quarter((e.clientX-rect.left-camera.x)/camera.zoom),quarter((e.clientY-rect.top-camera.y)/camera.zoom)];
+  }
+  function sampleInk(event){
+    const samples=event.getCoalescedEvents?.()||[];
+    const points=gesture.points;
+    const count=points.length;
+    for(const sample of [...samples,event]){
+      if(points.length>=1500)break;
+      const point=worldPoint(sample),previous=points.at(-1);
+      if(Math.hypot(point[0]-previous[0],point[1]-previous[1])>=.5)points.push(point);
+    }
+    return points.length!==count;
   }
   function eraseAt(x,y){
     const stroke=document.elementFromPoint(x,y)?.closest('.type-stroke');
@@ -128,7 +140,8 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
       return;
     }
     if(!project.canvasLocked&&drawingTools.includes(ui.tool)){
-      gesture={type:'ink',id:e.pointerId,points:[worldPoint(e)],tool:ui.tool,color:ui.drawColor};
+      gesture={type:'ink',id:e.pointerId,points:[worldPoint(e)],tool:ui.tool,color:ui.drawColor,width:ui.brushWidths[ui.tool]};
+      ink.innerHTML=strokeArt(gesture.points,gesture.color,gesture.tool,gesture.width);
       viewport.setPointerCapture(e.pointerId);
       return;
     }
@@ -164,11 +177,7 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
       return;
     }
     if(gesture.type==='ink'){
-      const point=worldPoint(e),previous=gesture.points.at(-1);
-      if(gesture.points.length<1500&&Math.hypot(point[0]-previous[0],point[1]-previous[1])>=2){
-        gesture.points.push(point);
-        ink.innerHTML=strokeArt(gesture.points,gesture.color,gesture.tool);
-      }
+      if(sampleInk(e))ink.firstElementChild.setAttribute('d',strokePath(gesture.points));
       return;
     }
     const dx=e.clientX-gesture.startX,dy=e.clientY-gesture.startY;gesture.moved=Math.abs(dx)+Math.abs(dy)>3;
@@ -190,6 +199,7 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
       return;
     }
     if(gesture.type==='ink'){
+      if(e.type==='pointerup')sampleInk(e);
       const stroke=gesture;gesture=null;ink.replaceChildren();skipClick=true;
       if(e.type==='pointerup'&&stroke.points.length>1)onStroke(stroke);
       return;

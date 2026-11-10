@@ -476,8 +476,8 @@ dialog.md-palette-used{animation:none}
 .canvas-card.type-stroke,.type-stroke .card-drag{pointer-events:none}
 .type-stroke .card-drag{margin:0;padding:0;min-height:0;display:block}
 .type-stroke svg{display:block;width:100%;height:auto;overflow:visible}
-.type-stroke polyline{pointer-events:stroke;cursor:grab}
-.canvas-locked .type-stroke polyline,.canvas-pinned.type-stroke polyline{cursor:default}
+.type-stroke .card-drag path{pointer-events:stroke;cursor:grab}
+.canvas-locked .type-stroke .card-drag path,.canvas-pinned.type-stroke .card-drag path{cursor:default}
 .type-stroke .canvas-sticker-actions{pointer-events:none}
 .type-stroke:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions{pointer-events:auto}
 .drawing-colors{display:flex;flex-wrap:wrap;gap:4px;padding:7px}
@@ -498,4 +498,11 @@ dialog.md-palette-used{animation:none}
 
 .canvas-card.type-stroke{animation:none}
 .type-stroke.ink-erasing{visibility:hidden}
-.canvas-drawing .type-stroke polyline{cursor:crosshair}
+.canvas-drawing .type-stroke .card-drag path{cursor:crosshair}
+
+.drawing-menu{animation:none;max-width:calc(100vw - 24px)}
+.drawing-widths{display:grid;gap:8px;padding:8px 7px;border-top:1px solid var(--border)}
+.drawing-width{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;font-size:11px;color:var(--muted)}
+.drawing-width span{grid-column:1/-1}
+.drawing-width input{width:100%;min-width:0;min-height:28px;accent-color:var(--accent)}
+.drawing-width output{font-variant-numeric:tabular-nums;min-width:35px;text-align:end}
