@@ -266,13 +266,12 @@ function drawingMenu(anchor){
     `data-value="${tool}" aria-pressed="${ui.tool===tool}"`)).join('');
   const colors=canvasColors.map(key=>`<button type="button" class="drawing-swatch" data-action="draw-color" data-value="${key}"
     style="--swatch:${drawingColor(key)}" aria-label="${t('palette'+key)}" title="${t('palette'+key)}" aria-pressed="${ui.drawColor===key}"></button>`).join('');
-  const widths=drawingTools.map(tool=>{
-    const {min,max}=brushWidths[tool],width=ui.brushWidths[tool];
-    return `<label class="drawing-width"><span>${t('canvas_'+tool)} · ${t('canvasThickness')}</span>
-      <input type="range" data-brush-width="${tool}" min="${min}" max="${max}" value="${width}">
-      <output>${width} px</output></label>`;
-  }).join('');
-  popover(`<div class="menu-caption">${t('canvasDraw')}</div>${tools}<div class="drawing-colors">${colors}</div><div class="drawing-widths">${widths}</div>`,anchor);
+  const brush=drawingTools.includes(ui.tool)?ui.tool:'marker';
+  const {min,max}=brushWidths[brush],width=ui.brushWidths[brush];
+  const widthControl=ui.tool==='eraser'?'':`<label class="drawing-width"><span>${t('canvas_'+brush)} · ${t('canvasThickness')}</span>
+    <input type="range" data-brush-width="${brush}" min="${min}" max="${max}" value="${width}">
+    <output>${width} px</output></label>`;
+  popover(`<div class="menu-caption">${t('canvasDraw')}</div>${tools}<div class="drawing-colors">${colors}</div>${widthControl}`,anchor);
   const menu=document.querySelector('#popover .popover-menu');
   menu.classList.add('drawing-menu');
   const below=anchor.getBoundingClientRect().bottom+8;
