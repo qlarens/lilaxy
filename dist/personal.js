@@ -1,7 +1,7 @@
 import { uid, esc } from './model.js';
 import { openDialog } from './dialogs.js';
 import { emptyPersonal, today, shiftDate, shiftMonth, validDate, validEvent, validShift, calendarEvents } from './personal-model.js';
-import { dayView, calendarView } from './personal-views.js';
+import { dayView, calendarView, personalNotesView } from './personal-views.js';
 import { workView, editJob, editShift } from './personal-work.js';
 import { editEntry, editEvent, chooseCity, deleteLifeButton } from './personal-editors.js';
 import { mountWeather } from './personal-weather.js';
@@ -25,7 +25,9 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
     stopCalendarClock = undefined;
     const personal = data();
     const lang = state().lang;
-    if (view === 'personalWork') {
+    if (view === 'personalNotes') {
+      container.innerHTML = personalNotesView(personal.notes, lang, t);
+    } else if (view === 'personalWork') {
       container.innerHTML = workView(personal.jobs, activeJob(), ui.month, lang, t);
     } else if (view === 'personalCalendar') {
       const old = container.querySelector('[data-calendar-scroll]');
@@ -161,6 +163,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       case 'note': {
         const collection = action === 'task' ? 'tasks' : 'notes';
         const item = personal[collection].find(entry => entry.id === id);
+        if (id && !item) return;
         editEntry(action, item, date, t, entryEditor(target, collection, item, action === 'task' ? { done: false } : {}));
         return;
       }

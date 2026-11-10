@@ -200,7 +200,10 @@
   accent-color: var(--accent);
   cursor: pointer;
 }
-.life-note-list { display: grid; gap: 8px; }
+.life-note-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.life-note { background: var(--surface); }
+.life-note-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.life-note-heading time { color: var(--muted); font-size: 11px; }
 .life-note, .life-event {
   display: grid;
   gap: 5px;
@@ -534,13 +537,14 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-time-picker > span { color: var(--muted); }
 .life-field-hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .dialog-body label.life-check-label { flex-direction: row; align-items: center; }
+.life-note-date-field > .icon { display: none; }
 .life-dialog-delete { margin-inline-end: auto; }
 .life-dialog-delete button { color: var(--danger); }
 .life-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 760px) {
   .life-event-fields { grid-template-columns: minmax(0, 1fr); }
-  .life-event-control {
+  .life-date-time-control {
     display: block;
     min-width: 0;
     overflow: hidden;
@@ -548,8 +552,8 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
     border-radius: 7px;
     background: var(--bg);
   }
-  .life-event-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .dialog-body .life-event-control input {
+  .life-date-time-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dialog-body .life-date-time-control input {
     display: block;
     -webkit-appearance: none;
     appearance: none;
@@ -561,11 +565,26 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
     border-radius: 0;
     background: transparent;
   }
-  .life-event-control input::-webkit-date-and-time-value { text-align: start; }
+  .life-date-time-control input::-webkit-date-and-time-value { text-align: start; }
+  .life-note-date-field { position: relative; }
+  .dialog-body .life-note-date-field input { padding-inline-end: 36px; }
+  .life-note-date-field input::-webkit-calendar-picker-indicator { opacity: 0; }
+  .life-note-date-field > .icon {
+    display: block;
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    pointer-events: none;
+  }
   .life-scroll { scrollbar-gutter: auto; }
   .life-page { padding: 20px 14px 30px; }
   .life-calendar-page { padding: 12px; }
   .life-page-head { gap: 12px; }
+  .life-notes-page .life-page-head .primary-button { min-height: 44px; }
   .life-day-banner { padding: 16px; }
   .life-panel-head { padding-inline: 12px; }
   .life-panel-body { padding-inline: 12px; }
@@ -598,4 +617,4 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 .life-shifts .life-time-picker{min-width:103px}
 .life-shifts .life-time-picker:has([data-time-period]){min-width:150px}
 .life-shifts .life-time-picker select{flex:1;width:0;padding:4px 2px;font-variant-numeric:tabular-nums}
-@media(max-width:760px){.life-event-control > .life-time-picker{border:0}}
+@media(max-width:760px){.life-date-time-control > .life-time-picker{border:0}}

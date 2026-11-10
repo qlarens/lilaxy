@@ -3,18 +3,18 @@ import { esc } from './model.js';
 import { formatTime } from './time-field.js';
 import { asDate, today, shiftDate, weekStart, calendarEvents, dayEvents } from './personal-model.js';
 import { calendarTimeGrid } from './calendar-grid.js';
-import { renderColoredText } from './text-colors.js';
+import { renderColoredText, renderNotePreview } from './text-colors.js';
 
 export const personalNav = [
-  ['personalToday', 'home'], ['personalPlans', 'check'],
+  ['personalToday', 'home'], ['personalPlans', 'check'], ['personalNotes', 'note'],
   ['personalCalendar', 'calendar'], ['personalWork', 'clock']
 ];
 
 export const formatDate = (date, lang, options = { dateStyle: 'long' }) =>
   new Intl.DateTimeFormat(lang, { timeZone: 'UTC', ...options }).format(asDate(date));
 export const dateLabel = (date, lang) => formatDate(date, lang, { weekday: 'long', day: 'numeric', month: 'long' });
-export const dateField = (name, date, extra = '') =>
-  `<input type="date" name="${name}" value="${date}" min="0001-01-01" max="9999-12-31" required ${extra}>`;
+export const dateField = (name, date, extra = '', { required = true } = {}) =>
+  `<input type="date" name="${name}" value="${esc(date)}" min="0001-01-01" max="9999-12-31" ${required ? 'required' : ''} ${extra}>`;
 
 export const lifeButton = (action, symbol, label, extra = '', style = 'secondary-button') =>
   `<button type="button" class="${style}" data-life="${action}" ${extra}>${icon(symbol)}<span>${esc(label)}</span></button>`;
@@ -45,10 +45,25 @@ function tasksPanel(tasks, date, t) {
   return panel('check', t('dayTasks'), lifeIcon('task', 'plus', t('newPersonalTask'), `data-date="${date}"`), list);
 }
 
+function noteList(notes, lang) {
+  return `<ul class="life-note-list">${notes.map(item => {
+    const date = lang && item.date ? `<time datetime="${esc(item.date)}">${esc(formatDate(item.date, lang))}</time>` : '';
+    return `<li><button type="button" class="life-note" data-life="note" ${itemRef(item)}>
+      <span class="life-note-heading"><strong>${esc(item.title)}</strong>${date}</span>
+      <span class="life-note-body">${renderNotePreview(item.body)}</span></button></li>`;
+  }).join('')}</ul>`;
+}
+
 function notesPanel(notes, date, t) {
-  const list = notes.length ? `<div class="life-note-list">${notes.map(item => `<button type="button" class="life-note" data-life="note" ${itemRef(item)}>
-    <strong>${esc(item.title)}</strong><span class="life-note-body">${renderColoredText(item.body)}</span></button>`).join('')}</div>` : emptyLine('note', t('noDayNotes'));
+  const list = notes.length ? noteList(notes) : emptyLine('note', t('noDayNotes'));
   return panel('note', t('dayNotes'), lifeIcon('note', 'plus', t('newPersonalNote'), `data-date="${date}"`), list);
+}
+
+export function personalNotesView(notes, lang, t) {
+  return `<div class="life-page life-notes-page">
+    <header class="life-page-head"><div><h1 tabindex="-1">${t('personalNotes')}</h1><p>${t('personalNotesIntro')}</p></div>
+      ${lifeButton('note', 'plus', t('newPersonalNote'), '', 'primary-button')}</header>
+    ${notes.length ? noteList([...notes].reverse(), lang) : emptyLine('note', t('noPersonalNotes'))}</div>`;
 }
 
 function eventTime(event, date, t, lang) {

@@ -128,7 +128,7 @@ export function validJob(job) {
 export function validatePersonal(data) {
   return !!data && validCity(data.city) &&
     collection(data.tasks, item => validDate(item.date) && text(item.title, 200) && typeof item.done === 'boolean') &&
-    collection(data.notes, item => validDate(item.date) && text(item.title, 200) && text(item.body, 20000)) &&
+    collection(data.notes, item => (item.date === '' || validDate(item.date)) && text(item.title, 200) && text(item.body, 20000)) &&
     collection(data.events, validEvent) &&
     collection(data.jobs, job => validJob(job) && collection(job.shifts, validShift));
 }

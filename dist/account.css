@@ -186,6 +186,7 @@ dialog.dialog-wide { width: 720px; }
   #editor .md-visual pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
   #editor textarea.md-source { font-size: 16px; }
   #editor .md-toolbar .md-tool { width: 36px; height: 36px; }
+  #editor .md-toolbar .md-block { height: 36px; padding-block: 0; line-height: normal; }
   #editor .md-palette-row { flex-wrap: wrap; justify-content: start; }
   #editor .md-swatch { width: 30px; height: 34px; }
   .life-calendar-page .life-day-cell { min-height: 54px; }

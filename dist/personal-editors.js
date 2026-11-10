@@ -1,5 +1,6 @@
 import { timeField } from './time-field.js';
 import { esc } from './model.js';
+import { icon } from './icons.js';
 import { openDialog } from './dialogs.js';
 import { eventColors, validEvent } from './personal-model.js';
 import { dateField, lifeIcon } from './personal-views.js';
@@ -8,9 +9,11 @@ import { markdownField } from './markdown-field.js';
 
 export function editEntry(kind, item, date, t, editor) {
   const note = kind === 'note';
+  const dateInput = dateField('date', item?.date ?? date ?? '', '', { required: !note });
   const body = `<label>${t('title')}<input name="title" value="${esc(item?.title)}" maxlength="200" required autofocus></label>
-    <label>${t('date')}${dateField('date', item?.date ?? date)}</label>
-    ${note ? markdownField(item?.body, t, { name: 'body', label: 'content', hint: 'content', plain: true, required: true }) : ''}`;
+    <label>${t(note ? 'noteDate' : 'date')}
+      <span class="life-date-time-control${note ? ' life-note-date-field' : ''}">${dateInput}${note ? icon('calendar') : ''}</span></label>
+    ${note ? markdownField(item?.body, t, { name: 'body', label: 'content', hint: 'content', required: true }) : ''}`;
   editor(item ? 'edit' : note ? 'newPersonalNote' : 'newPersonalTask', body, (data, form) => {
     const entry = { title: data.get('title').trim(), date: data.get('date') };
     if (note) entry.body = data.get('body').trim();
@@ -23,7 +26,7 @@ export function editEntry(kind, item, date, t, editor) {
 
 export function editEvent(event, date, t, editor, range = {}, lang) {
   const colors = ['Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Gray'];
-  const field = (label, input) => `<label>${t(label)}<span class="life-event-control">${input}</span></label>`;
+  const field = (label, input) => `<label>${t(label)}<span class="life-date-time-control">${input}</span></label>`;
   const body = `<label>${t('title')}<input name="title" value="${esc(event?.title)}" maxlength="200" required autofocus></label>
     <label class="life-check-label"><input type="checkbox" name="allDay" ${event?.allDay ? 'checked' : ''}>${t('allDay')}</label>
     <div class="life-field-pair life-event-fields">

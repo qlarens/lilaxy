@@ -5,7 +5,7 @@ import test from 'node:test';
 import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate, validShift } from '../dist/personal-model.js';
 import { workView } from '../dist/personal-work.js';
 import { loadState, validateState } from '../dist/model.js';
-import { calendarView, dayView } from '../dist/personal-views.js';
+import { calendarView, dayView, personalNav, personalNotesView } from '../dist/personal-views.js';
 import { translate } from '../dist/i18n.js';
 
 const shift = { id: 'night', date: '2026-11-30', start: '22:00', end: '06:00', lunch: true, worked: true };
@@ -276,4 +276,46 @@ test('time controls use the site language and keep the saved value in 24-hour fo
   }
   assert.equal(formatTime('00:00','en'),'12:00 AM');
   assert.equal(formatTime('12:00','en'),'12:00 PM');
+});
+
+test('personal notes with Markdown round-trip alongside old daily notes and optional dates', () => {
+  const state = loadState({ getItem: () => null }).state;
+  const legacy = { id: 'old-note', date: '2026-11-10', title: 'Daily entry', body: '<span style="color:#94334f;">Existing text</span>' };
+  const note = { id: 'general-note', date: '', title: 'General note', body: '**Markdown** and <mark style="background-color:#fcf2dc">color</mark>' };
+  state.personal = { ...emptyPersonal(), notes: [legacy, note] };
+  assert.equal(validateState(state), true);
+  assert.deepEqual(loadState({ getItem: () => JSON.stringify(state) }).state.personal, state.personal);
+
+  for (const date of [null, undefined, '2026-02-29', '10/11/2026']) {
+    note.date = date;
+    assert.equal(validateState(state), false);
+  }
+  note.date = '2028-02-29';
+  assert.equal(validateState(state), true);
+});
+
+test('the personal notes list includes every note while daily views show only the selected date', () => {
+  const day = '2026-11-10', nextDay = '2026-11-11';
+  const dated = { id: 'dated', date: day, title: 'Today title', body: '<span style="color:#94334f"><mark style="background-color:#fcf2dc">Colored</mark></span>' };
+  const later = { id: 'later', date: nextDay, title: 'Tomorrow title', body: 'Later text' };
+  const undated = { id: 'undated', date: '', title: '<script>Untimed</script>', body: 'Keep as reference' };
+  const personal = { ...emptyPersonal(), notes: [dated, later, undated] };
+  const t = key => translate('en', key);
+  const list = personalNotesView(personal.notes, 'en', t);
+  assert.ok(personalNav.some(([view]) => view === 'personalNotes'));
+  assert.match(list, /datetime="2026-11-10"/);
+  assert.match(list, /datetime="2026-11-11"/);
+  assert.doesNotMatch(list, /datetime=""|<script>/);
+  assert.match(list, /Keep as reference/);
+  assert.match(list, /--md-ink-rose/);
+  assert.match(list, /--md-fill-amber/);
+
+  for (const dashboard of [true, false]) {
+    const selected = dayView(personal, day, 'en', t, dashboard);
+    assert.match(selected, /Today title/);
+    assert.match(selected, /--md-ink-rose/);
+    assert.doesNotMatch(selected, /Tomorrow title|Keep as reference/);
+  }
+  assert.match(dayView(personal, nextDay, 'en', t, false), /Tomorrow title/);
+  assert.match(personalNotesView([], 'en', t), /No notes yet/);
 });
