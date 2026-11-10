@@ -236,7 +236,7 @@ export async function openAccount(){
     const action=mayRevoke?'closeAllSessions':hasTrustedDevice?'replaceTrustedDevice':'trustThisDevice';
     actions.innerHTML=`<button type="button" class="${mayRevoke?'danger-button':'secondary-button'}">${text(action)}</button>`;
     actions.firstElementChild.onclick=()=>confirmSessionAction(action,mayRevoke);
-    list.innerHTML=sessions.map(session=>`<div class="sharing-row session-row"><span class="session-details" tabindex="0"><strong>${esc(label(session.agent))}</strong> ·
+    list.innerHTML=sessions.map(session=>`<div class="sharing-row session-row"><span class="session-details"><strong>${esc(label(session.agent))}</strong>
       <small>${esc(stamp.format(session.createdAt))}${session.current?' · '+text('currentSession'):''}${session.trusted?' · '+text('trustedDevice'):''}</small></span>
       ${mayRevoke||session.current?`<button type="button" class="secondary-button" data-session-id="${esc(session.id)}" data-current="${session.current}">${text('revokeSession')}</button>`:''}</div>`).join('');
    }catch(failure){if(list.isConnected){list.textContent='';actions.replaceChildren();error.textContent=text(failure.message);}}

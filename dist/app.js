@@ -16,9 +16,9 @@ import { emptyPersonal,today } from './personal-model.js';
 import { translate } from './i18n.js';
 import { uid,esc,safeUrl,validateState,createNode,reconcileTasks,normalizeBoards,createColumn,renameColumn,deleteColumn,allTasks,moveTask,statusColumn,columnStatus,boardColumns,boardColors,addBoard,updateBoard,deleteBoard,moveBoard,setTaskCompleted,taskStatus } from './model.js';
 import { icon } from './icons.js';
-import { shell,canvasView,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
+import { shell,canvasView,nodeCard,empty,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
-import { canvasColors,canvasColor,drawingTools,edgeStyles } from './canvas-tools.js';
+import { canvasColors,drawingColor,drawingTools,inkTools,edgeStyles } from './canvas-tools.js';
 import { stickerIds,stickerArt } from './canvas-stickers.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
@@ -68,7 +68,7 @@ function applyDeviceChoices(redraw=true){
  publishAccountPreferences(state,Object.keys(pending));
  if(changed){persist();if(redraw)render();}
 }
-function remember(){undoStack.push(JSON.stringify(state));if(undoStack.length>30)undoStack.shift();}
+function remember(entry=JSON.stringify(state)){undoStack.push(entry);if(undoStack.length>30)undoStack.shift();}
 function mutate(fn,redraw=true){remember();fn();normalizeBoards(state);project().updatedAt=new Date().toISOString();persist();if(redraw)render();}
 function mutatePersonal(fn,removed=false){
  remember();state.personal??=emptyPersonal();fn(state.personal);persist();
@@ -144,7 +144,8 @@ function renderView(scroll=captureScroll()){
   if(ui.mode==='personal'){canvasApi={};personal.render(view,ui.view);restoreScroll(scroll);return;}
   view.innerHTML=ui.view==='canvas'?canvasView(p,ui,t):ui.view==='notes'?notesView(p,ui,t):ui.view==='tasks'?boardView(p,ui,t):ui.view==='versions'?versionsView(p,ui,t):overviewView(state,p,ui,t);
   if(ui.view==='canvas'){
-    canvasApi=mountCanvas({project:p,ui,onSave:()=>{p.updatedAt=new Date().toISOString();persist();},onSelect:selectNode,onEdit:editNode,onConnect:connectNode,onStroke:saveStroke,onRemoveEdge:id=>{mutate(()=>p.edges=p.edges.filter(e=>e.id!==id));toast(t('deleted'),true);}});
+    canvasApi=mountCanvas({project:p,ui,onSave:()=>{p.updatedAt=new Date().toISOString();persist();},onSelect:selectNode,onEdit:editNode,onConnect:connectNode,onStroke:saveStroke,onErase:eraseStrokes,
+      renderStroke:node=>nodeCard(node,p,t,ui.selected),renderEmpty:()=>empty(t),onRemoveEdge:id=>{mutate(()=>p.edges=p.edges.filter(e=>e.id!==id));toast(t('deleted'),true);}});
     filterCanvas();
   }else canvasApi={};
   const projectsGrid=view.querySelector('.projects-grid');
@@ -261,10 +262,10 @@ function editCanvasText(current){
 }
 function drawingMenu(anchor){
   if(ui.view!=='canvas'||project().canvasLocked)return;
-  const tools=drawingTools.map(tool=>menuItem('draw-tool','pencil',t('canvas_'+tool),'',
+  const tools=inkTools.map(tool=>menuItem('draw-tool',tool==='eraser'?'eraser':'pencil',t('canvas_'+tool),'',
     `data-value="${tool}" aria-pressed="${ui.tool===tool}"`)).join('');
   const colors=canvasColors.map(key=>`<button type="button" class="drawing-swatch" data-action="draw-color" data-value="${key}"
-    style="--swatch:${canvasColor(key)}" aria-label="${t('palette'+key)}" title="${t('palette'+key)}" aria-pressed="${ui.drawColor===key}"></button>`).join('');
+    style="--swatch:${drawingColor(key)}" aria-label="${t('palette'+key)}" title="${t('palette'+key)}" aria-pressed="${ui.drawColor===key}"></button>`).join('');
   popover(`<div class="menu-caption">${t('canvasDraw')}</div>${tools}<div class="drawing-colors">${colors}</div>`,anchor);
 }
 function saveStroke({points,color,tool}){
@@ -276,7 +277,37 @@ function saveStroke({points,color,tool}){
   if(width>20000||height>20000||Math.abs(x)>100000||Math.abs(y)>100000)return;
   const item={...createNode('stroke',t('canvas_'+tool),x,y),width,height,ink:color,brush:tool,
     points:points.map(([px,py])=>[px-x,py-y])};
-  mutate(()=>p.nodes.push(item));
+  remember({projectId:p.id,added:[item.id],removed:[],edges:[]});
+  const index=p.nodes.push(item)-1;
+  finishInkChange(p,[{node:item,index}],[],false);
+}
+function eraseStrokes(ids){
+  const p=project();
+  if(p.canvasLocked)return;
+  const selected=new Set(ids);
+  const removed=p.nodes.flatMap((node,index)=>selected.has(node.id)&&node.type==='stroke'&&!node.canvasPinned?[{node,index}]:[]);
+  if(!removed.length)return;
+  const removedIds=new Set(removed.map(item=>item.node.id));
+  const edges=p.edges.filter(edge=>removedIds.has(edge.from)||removedIds.has(edge.to));
+  remember({projectId:p.id,added:[],removed,edges});
+  removeInk(p,removedIds);
+  finishInkChange(p,[],[...removedIds],!!edges.length);
+}
+function removeInk(p,ids){
+  p.nodes=p.nodes.filter(node=>!ids.has(node.id));
+  p.edges=p.edges.filter(edge=>!ids.has(edge.from)&&!ids.has(edge.to));
+  if(p===project()){
+    if(ids.has(ui.selected))ui.selected=null;
+    if(ids.has(ui.connectFrom))ui.connectFrom=null;
+  }
+}
+function finishInkChange(p,added,removed,edgesChanged){
+  p.updatedAt=new Date().toISOString();
+  if(p===project()&&ui.view==='canvas'){
+    canvasApi.updateInk?.(added,removed,edgesChanged);
+    if(ui.search)filterCanvas();
+  }
+  persist();
 }
 function deleteNode(id){
   if(project().canvasLocked||!node(id))return;
@@ -400,7 +431,22 @@ function backupState(){
  return {...state,projects,activeProject,personal:state.personal??emptyPersonal()};
 }
 function exportData(){const blob=new Blob([JSON.stringify(backupState(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lilaxy-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('exported'));}
-function undo(){if(!undoStack.length||ui.view==='canvas'&&project().canvasLocked)return;state=JSON.parse(undoStack.pop());ui.releaseDrafts={};ui.camera.initialized=false;persist();render();toast(t('saved'));}
+function undo(){
+ if(!undoStack.length||ui.view==='canvas'&&project().canvasLocked)return;
+ const entry=undoStack.at(-1);
+ if(typeof entry==='string'){
+   undoStack.pop();state=JSON.parse(entry);ui.releaseDrafts={};ui.camera.initialized=false;persist();render();toast(t('saved'));
+   return;
+ }
+ const p=state.projects.find(item=>item.id===entry.projectId);
+ if(!p||p.canvasLocked)return;
+ undoStack.pop();
+ const edgesChanged=entry.edges.length>0||p.edges.some(edge=>entry.added.includes(edge.from)||entry.added.includes(edge.to));
+ removeInk(p,new Set(entry.added));
+ for(const {node,index} of entry.removed)p.nodes.splice(index,0,node);
+ p.edges.push(...entry.edges);
+ finishInkChange(p,entry.removed,entry.added,edgesChanged);
+}
 function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
 function setTaskColumn(nodeId,id,columnId,before=null){mutate(()=>moveTask(project(),nodeId,id,columnId,before));}
 function bindBoard(){
@@ -554,10 +600,19 @@ document.addEventListener('click',e=>{
   case 'draw-tool':case 'draw-color':
     if(ui.view==='canvas'&&!project().canvasLocked){
       if(a==='draw-color'&&canvasColors.includes(target.dataset.value))ui.drawColor=target.dataset.value;
-      if(a==='draw-tool'&&drawingTools.includes(target.dataset.value))ui.tool=target.dataset.value;
-      if(!drawingTools.includes(ui.tool))ui.tool='marker';
-      ui.selectedEdge=null;ui.connectFrom=null;renderView();
-      if(a==='draw-tool')drawingMenu(document.querySelector('.canvas-toolbar [data-action=drawing-menu]'));
+      if(a==='draw-tool'&&inkTools.includes(target.dataset.value))ui.tool=target.dataset.value;
+      if(a==='draw-color'&&!drawingTools.includes(ui.tool))ui.tool='marker';
+      const hadEdge=ui.selectedEdge;
+      ui.selectedEdge=null;ui.connectFrom=null;
+      const viewport=document.querySelector('#canvas-viewport');
+      viewport.classList.remove('connecting');
+      viewport.classList.add('canvas-drawing');
+      viewport.querySelector('.canvas-instruction span').textContent=t(ui.tool==='eraser'?'canvasEraseHint':'canvasDrawHint');
+      viewport.querySelectorAll('[data-action="tool-select"],[data-action="tool-connect"]').forEach(button=>button.setAttribute('aria-pressed','false'));
+      const toolButton=viewport.querySelector('[data-action="drawing-menu"]');
+      toolButton.setAttribute('aria-pressed','true');
+      if(hadEdge)canvasApi.drawEdges?.();
+      if(a==='draw-tool')drawingMenu(toolButton);
     }
     break;
   case 'zoom-in':canvasApi.zoom?.(.1);break;
