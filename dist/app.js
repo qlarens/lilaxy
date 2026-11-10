@@ -720,12 +720,18 @@ document.querySelector('#import-file').addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{
  if(document.querySelector('#cookie-notice[open]'))return;
- const editing=e.target.closest('input,textarea,select,[contenteditable="true"]');
+ const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
+ const key=e.key.toLowerCase();
  if(e.key==='Escape'){const action=document.querySelector('.popover-menu')?.dataset.sidebarPreference;if(action){e.preventDefault();document.querySelector('#popover').innerHTML='';document.querySelector(`.compact-preferences [data-action="${action}"]`)?.focus();return;}}
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog().open&&ui.mode==='projects'){e.preventDefault();document.querySelector('#search')?.focus();return;}
+ if((e.ctrlKey||e.metaKey)&&key==='k'&&!dialog().open&&ui.mode==='projects'){e.preventDefault();document.querySelector('#search')?.focus();return;}
  if(e.key==='Escape'){if(ui.mobileSidebar){ui.mobileSidebar=false;document.querySelector('.sidebar').classList.remove('mobile-open');document.querySelector('.sidebar-scrim').classList.remove('visible');syncSidebar();document.querySelector('.topbar [data-action="sidebar"]').focus();}ui.tool='select';ui.connectFrom=null;selectNode(null);document.querySelector('#popover').innerHTML='';if(ui.view==='canvas'&&!dialog().open)renderView();}
- if(editing||dialog().open)return;
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
+ if(dialog().open||e.defaultPrevented)return;
+ // Fall back to the physical key on non-Latin layouts without taking Ctrl+Y on QWERTZ.
+ const undoKey=key==='z'||(e.code==='KeyZ'&&!/^[a-z]$/.test(key));
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&undoKey&&(!editing||editing.hasAttribute('data-brush-width'))){
+   e.preventDefault();undo();return;
+ }
+ if(editing)return;
  if((e.key==='Delete'||e.key==='Backspace')&&ui.selected&&ui.view==='canvas'){
    e.preventDefault();deleteNode(ui.selected);
  }
