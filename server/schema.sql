@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS session_devices (
   created_at DATETIME(6) NOT NULL,
   FOREIGN KEY (token_hash) REFERENCES sessions(token_hash) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS account_trusted_devices (
+  user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  device_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS workspaces (
   user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   state JSON NOT NULL,

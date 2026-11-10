@@ -216,10 +216,11 @@ export async function openAccount(){
  }
  function openSessions(){
   openDialog({title:text('activeSessions'),t:text,body:`<p class="column-hint">${text('trustedSessionHint')}</p>
-    <div class="sharing-list" data-session-list aria-live="polite">${text('loading')}</div><p class="auth-error" role="alert"></p>`,
+    <div class="sharing-list" data-session-list aria-live="polite">${text('loading')}</div>
+    <div class="account-actions" data-session-actions></div><p class="auth-error" role="alert"></p>`,
     footer:`<button type="button" class="secondary-button" data-session-back>${text('backToAccount')}</button>`});
   const dialog=document.querySelector('#editor'),list=dialog.querySelector('[data-session-list]');
-  const error=dialog.querySelector('.auth-error');
+  const error=dialog.querySelector('.auth-error'),actions=dialog.querySelector('[data-session-actions]');
   dialog.querySelector('[data-session-back]').onclick=openSettings;
   const stamp=new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short',hour12:lang==='en'});
   const label=agent=>{
@@ -229,13 +230,16 @@ export async function openAccount(){
   };
   async function draw(){
    try{
-    const {sessions}=await api('auth/sessions');
+    const {sessions,hasTrustedDevice}=await api('auth/sessions');
     if(!list.isConnected)return;
     const mayRevoke=sessions.some(session=>session.current&&session.trusted);
+    const action=mayRevoke?'closeAllSessions':hasTrustedDevice?'replaceTrustedDevice':'trustThisDevice';
+    actions.innerHTML=`<button type="button" class="${mayRevoke?'danger-button':'secondary-button'}">${text(action)}</button>`;
+    actions.firstElementChild.onclick=()=>confirmSessionAction(action,mayRevoke);
     list.innerHTML=sessions.map(session=>`<div class="sharing-row"><span><strong>${esc(label(session.agent))}</strong>
       <small>${esc(stamp.format(session.createdAt))}${session.current?' · '+text('currentSession'):''}${session.trusted?' · '+text('trustedDevice'):''}</small></span>
       ${mayRevoke||session.current?`<button type="button" class="secondary-button" data-session-id="${esc(session.id)}" data-current="${session.current}">${text('revokeSession')}</button>`:''}</div>`).join('');
-   }catch(failure){if(list.isConnected){list.textContent='';error.textContent=text(failure.message);}}
+   }catch(failure){if(list.isConnected){list.textContent='';actions.replaceChildren();error.textContent=text(failure.message);}}
   }
   list.onclick=async event=>{
    const button=event.target.closest('[data-session-id]');
@@ -250,6 +254,31 @@ export async function openAccount(){
    finally{button.disabled=false;}
   };
   draw();
+ }
+ function confirmSessionAction(action,closeAll){
+  const hint=closeAll?'closeAllSessionsHint':action==='replaceTrustedDevice'?'replaceTrustHint':'trustDeviceHint';
+  openDialog({title:text(action),t:text,body:`<p class="column-hint">${text(hint)}</p>
+    <label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password" autofocus></label>
+    <p class="auth-error" role="alert"></p>`,
+    footer:`<button type="button" class="secondary-button" data-session-back>${text('cancel')}</button>
+      <button type="submit" class="${closeAll?'danger-button':'primary-button'}">${text(action)}</button>`,
+    onSubmit:async(values,dialog)=>{
+      const form=dialog.querySelector('form'),button=form.querySelector('[type=submit]');
+      if(button.disabled)return;
+      button.disabled=true;
+      const data={currentPassword:values.get('currentPassword')};
+      try{
+        if(closeAll){
+          await api('auth/sessions','DELETE',{...data,all:true});
+          sessionEnded=true;sync.endSession();location.replace(accountPath(user));
+        }else{
+          await api('auth/trusted-device','PUT',data);
+          if(form.isConnected&&dialog.open)openSessions();
+        }
+      }catch(failure){if(form.isConnected)form.querySelector('.auth-error').textContent=text(failure.message);}
+      finally{button.disabled=false;}
+    }});
+  document.querySelector('#editor [data-session-back]').onclick=openSessions;
  }
  function openCredentials(){
   openDialog({title:text('credentials'),t:text,body:`<label>${text('email')}<input type="email" name="email" autofocus value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{

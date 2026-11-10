@@ -225,3 +225,51 @@ test('production accepts sign-in on the workspace subdomain with the old origin 
  }
  assert.equal((await request('login',app,'cross-site')).status,403);
 });
+
+test('closing every session requires the trusted browser and password and preserves another account',async t=>{
+ const db=memoryDatabase(),origin='https://app.lilaxy.com',tokens=new Map(),trusted=new Map();
+ const addSession=db.addSession;
+ db.addSession=async(hash,id,device)=>{tokens.set(hash,{id,device});await addSession(hash,id);};
+ db.trustDevice=async(id,hash,device)=>{
+   if(tokens.get(hash)?.device!==device)return 'deviceUnavailable';
+   trusted.set(id,device);return 'trusted';
+ };
+ db.revokeAllSessions=async(id,hash,device)=>{
+   if(!trusted.has(id)||tokens.get(hash)?.device!==device||trusted.get(id)!==device)return 'trustedSessionRequired';
+   for(const [token,session] of tokens)if(session.id===id)await db.logout(token);
+   return 'current';
+ };
+ const api=createApi({db,origin,secure:true,cookieDomain:'lilaxy.com'});
+ const server=createServer((req,res)=>api(req,res,new URL(req.url,origin).pathname));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+ const base='http://127.0.0.1:'+server.address().port+'/api/';
+ const password='correct-password-123',first=new Map(),second=new Map();
+ async function call(jar,path,{method='GET',data,id}={}){
+   const response=await fetch(base+path,{method,headers:{Origin:origin,
+     Cookie:[...jar].map(pair=>pair.join('=')).join('; '),
+     ...(id?{'X-Lilaxy-User':id}:{}),...(data?{'Content-Type':'application/json'}:{})
+   },body:data?JSON.stringify(data):undefined});
+   for(const line of response.headers.getSetCookie()){
+     const [key,value]=line.split(';')[0].split('=');
+     if(value)jar.set(key,value);else jar.delete(key);
+   }
+   return {status:response.status,...await response.json()};
+ }
+ const owner={email:'owner@test.invalid',password},other={email:'other@test.invalid',password};
+ const {user}=await call(first,'auth/register',{method:'POST',data:owner});
+ assert.equal((await call(second,'auth/login',{method:'POST',data:owner})).status,200);
+ const trust=currentPassword=>call(first,'auth/trusted-device',{method:'PUT',id:user.id,data:{currentPassword}});
+ const close=(jar,currentPassword)=>call(jar,'auth/sessions',{method:'DELETE',id:user.id,data:{all:true,currentPassword}});
+ assert.equal((await close(first,password)).status,403);
+ assert.equal((await trust('wrong')).status,401);
+ assert.equal((await trust(password)).status,200);
+ assert.equal((await close(second,password)).status,403);
+ assert.equal((await close(first,'wrong')).status,401);
+ const otherAccount=(await call(first,'auth/register',{method:'POST',data:other})).user;
+ const primary=first.get('__Secure-lilaxy_session');
+ assert.equal((await close(first,password)).current,true);
+ assert.equal(first.get('__Secure-lilaxy_session'),primary);
+ assert.equal(first.has('__Secure-lilaxy_session_'+user.id),false);
+ assert.equal((await call(second,'auth/status',{id:user.id})).status,401);
+ assert.equal((await call(first,'auth/status',{id:otherAccount.id})).status,200);
+});

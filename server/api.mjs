@@ -49,11 +49,25 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
   const sessionCookies=(token,age)=>cookieDomain?[cookie(token,age),'__Host-lilaxy_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure']:cookie(token,age);
   const accountCookie=id=>cookieName+'_'+id;
   const sessionAge=30*86400;
+  async function verifySessionPassword(user,password){
+    const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
+    if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
+    if(entry.count>=30||activeAuth>=4)throw fail(429,'rate_limit');
+    entry.count++;attempts.set(key,entry);
+    if(typeof password!=='string'||password.length>128)throw fail(400,'invalid_credentials');
+    activeAuth++;
+    try{
+      const current=await db.userById(user.id);
+      if(!current||!await verifyPassword(password,current.password_hash))throw fail(401,'invalid_credentials');
+      return current.password_hash;
+    }finally{activeAuth--;}
+  }
   return async(req,res,pathname)=>{
     const cookies=new Map((req.headers.cookie||'').split(';').map(part=>part.trim().split('=')).filter(part=>part.length===2));
     const deviceName=cookieName+'_device';
-    const existingDevice=cookies.get(deviceName);
-    const device=/^[a-f0-9]{64}$/.test(existingDevice||'')?existingDevice:randomBytes(32).toString('hex');
+    const deviceCookie=cookies.get(deviceName);
+    const existingDevice=/^[a-f0-9]{64}$/.test(deviceCookie||'')?deviceCookie:undefined;
+    const device=existingDevice||randomBytes(32).toString('hex');
     const agent=(req.headers['user-agent']||'').slice(0,300);
     const session=async token=>/^[a-f0-9]{64}$/.test(token||'')?db.session(hashToken(token)):null;
     const accountIds=[...cookies.keys()].filter(name=>name.startsWith(cookieName+'_'))
@@ -120,17 +134,27 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
       }
       if(pathname==='/api/auth/status'&&req.method==='GET')return send(200,{ok:true});
       if(pathname==='/api/auth/sessions'&&req.method==='GET'){
-        return send(200,{sessions:await db.listSessions(user.id,sessionHash)});
+        return send(200,await db.listSessions(user.id,sessionHash,existingDevice));
       }
-      if(pathname==='/api/auth/sessions'&&req.method==='DELETE'){
+      if((pathname==='/api/auth/sessions'&&req.method==='DELETE')||
+        (pathname==='/api/auth/trusted-device'&&req.method==='PUT')){
         const data=await body(req);
-        if(typeof data?.id!=='string'||!/^[a-f0-9]{64}$/.test(data.id))throw fail(400,'sessionMissing');
-        const result=await db.revokeSession(user.id,sessionHash,data.id);
-        if(result==='trustedSessionRequired')throw fail(403,result);
+        let result,clearPrimary=token===cookies.get(cookieName);
+        if(pathname==='/api/auth/trusted-device'||data?.all===true){
+          const passwordHash=await verifySessionPassword(user,data?.currentPassword);
+          if(pathname==='/api/auth/sessions'&&!clearPrimary)clearPrimary=(await session(cookies.get(cookieName)))?.id===user.id;
+          result=pathname==='/api/auth/trusted-device'
+            ?await db.trustDevice(user.id,sessionHash,existingDevice,passwordHash)
+            :await db.revokeAllSessions(user.id,sessionHash,existingDevice,passwordHash);
+        }else{
+          if(typeof data?.id!=='string'||!/^[a-f0-9]{64}$/.test(data.id))throw fail(400,'sessionMissing');
+          result=await db.revokeSession(user.id,sessionHash,existingDevice,data.id);
+        }
+        if(result==='trustedSessionRequired'||result==='deviceUnavailable')throw fail(403,result);
         if(result==='sessionMissing')throw fail(404,result);
-        if(result==='unauthorized')throw fail(401,result);
+        if(result==='unauthorized'||result==='invalid_credentials')throw fail(401,result);
         if(result==='current'){
-          const base=token===cookies.get(cookieName)?[sessionCookies('',0)].flat():[];
+          const base=clearPrimary?[sessionCookies('',0)].flat():[];
           res.setHeader('Set-Cookie',[...base,cookie('',0,accountCookie(user.id))]);
         }
         return send(200,{current:result==='current'});

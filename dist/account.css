@@ -218,15 +218,9 @@ dialog.dialog-wide { width: 720px; }
   border-color: var(--danger);
   color: var(--danger);
   background: var(--surface);
-  transition: background-color .22s ease, color .22s ease;
-}
-.account-switch-actions .account-logout:is(:hover,:focus-visible) {
-  color: white;
-  background: var(--danger);
 }
 .account-logout .icon { flex: none; }
 @media(max-width:420px) {
   .account-switch-actions .account-logout { gap: 3px; padding-inline: 4px; }
   .account-logout .icon { width: 12px; height: 12px; }
 }
-@media(prefers-reduced-motion:reduce) { .account-switch-actions .account-logout { transition: none; } }
