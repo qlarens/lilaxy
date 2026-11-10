@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer,get } from 'node:http';
+import { createHomeRedirect } from '../server/sessions.mjs';
 import { createApi,passwordHash,verifyPassword } from '../server/api.mjs';
 import { seed,validateState,normalizeBoards } from '../dist/model.js';
 import { emptyPersonal } from '../dist/personal-model.js';
@@ -145,7 +146,11 @@ test('account cookies keep two sessions isolated and username routes only select
  const db=memoryDatabase();
  const origin='https://app.lilaxy.com';
  const api=createApi({db,origin,secure:true,cookieDomain:'lilaxy.com'});
- const server=createServer((req,res)=>api(req,res,new URL(req.url,origin).pathname));
+ const redirect=createHomeRedirect({db,secure:true,cookieDomain:'lilaxy.com'});
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,origin).pathname;
+  if(!await redirect(req,res,path))await api(req,res,path);
+ });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
  const url='http://127.0.0.1:'+server.address().port+'/api/';
  const jar=new Map();
@@ -182,6 +187,13 @@ test('account cookies keep two sessions isolated and username routes only select
  assert.equal(accounts.find(account=>account.id===second.id).avatar,'');
  assert.equal((await request('auth/me',{handle:'first_user'})).user.id,first.id);
  assert.equal((await request('auth/me',{handle:'second_user'})).user.id,second.id);
+ assert.equal((await request('auth/select',{method:'POST',id:first.id,data:{}})).status,200);
+ assert.equal((await request('auth/me')).user.id,first.id);
+ const home=await new Promise((resolve,reject)=>get(url.replace(/api\/$/,''),{headers:{Host:'lilaxy.com',
+  Cookie:[...jar].map(([name,value])=>name+'='+value).join('; ')}},response=>{
+   response.resume();resolve(response.headers.location);
+ }).on('error',reject));
+ assert.equal(home,'https://app.lilaxy.com/@first_user');
  const credentials=await request('auth/account',{method:'PUT',id:second.id,
   data:{email:'updated@test.invalid',currentPassword:'correct-password-123'}});
  assert.equal(credentials.status,200);

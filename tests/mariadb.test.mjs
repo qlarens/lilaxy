@@ -7,6 +7,14 @@ test('MariaDB schema, Unicode JSON, sessions and concurrent compare-and-swap per
  const db=await connectDatabase(),id=randomUUID(),email=id+'@test.invalid',token=randomUUID();
  try{
   await db.addUser(id,email,'test-hash');await db.addSession(token,id);assert.equal((await db.session(token)).id,id);
+  await db.rememberDevice(token,'1'.repeat(64),'First device');
+  const newer='2'.repeat(64);await db.addSession(newer,id,'2'.repeat(64),'Second device');
+  const sessions=await db.listSessions(id,token);
+  const first=sessions.find(session=>session.current),second=sessions.find(session=>!session.current);
+  assert.equal(first.trusted,true);assert.equal(second.trusted,false);
+  assert.equal(await db.revokeSession(id,newer,first.id),'trustedSessionRequired');
+  assert.equal(await db.revokeSession(id,token,second.id),'removed');
+  assert.equal(await db.session(newer),undefined);
   const otherToken=randomUUID();await db.addSession(otherToken,id);
   await db.updateUser(id,{email:'updated-'+email,displayName:'Имя 🌌',passwordHash:'updated-hash'},token);
   assert.equal((await db.session(token)).display_name,'Имя 🌌');

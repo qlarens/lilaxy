@@ -6,6 +6,7 @@ import { taskBadges } from './task-details.js';
 import { sidebarView } from './sidebar.js';
 import { personalShell } from './personal-views.js';
 import { icon } from './icons.js';
+import { canvasColor,strokeArt,edgeStyles } from './canvas-tools.js';
 import { stickerArt } from './canvas-stickers.js';
 import { esc, safeUrl, progress, allTasks, columnStatus, activeBoard, boardColumns, boardColors, boardIcons, columnTasks, boardProgress } from './model.js';
 export const typeIcons={project:'monitor',note:'note',tasks:'check',links:'link',tags:'tag',chart:'chart',sticker:'sticker'};
@@ -28,10 +29,16 @@ export function nodeCard(n,p,t,selected) {
   const classes=`canvas-card type-${n.type} ${selected===n.id?'selected':''} ${n.canvasPinned?'canvas-pinned':''}`;
   const id=`data-id="${esc(n.id)}"`;
   const pin=p.canvasLocked?'':button('pin-canvas-object','pushpin',t(n.canvasPinned?'unpinCanvasObject':'pinCanvasObject'),`${id} aria-pressed="${!!n.canvasPinned}"`);
-  if(n.type==='sticker'){
+  if(n.type==='stroke'||n.type==='sticker'){
+    const art=n.type==='sticker'?stickerArt(n.sticker):`<svg viewBox="0 0 ${n.width} ${n.height}" aria-hidden="true">${strokeArt(n.points,n.ink,n.brush)}</svg>`;
     const remove=p.canvasLocked?'':button('delete-node','trash',t('delete'),id);
-    return `<article class="${classes}" ${attrs}><div class="card-drag">${stickerArt(n.sticker)}</div>
+    return `<article class="${classes}" ${attrs}><div class="card-drag">${art}</div>
       ${p.canvasLocked?'':`<div class="canvas-sticker-actions">${pin}${remove}</div>`}</article>`;
+  }
+  if(n.type==='text'){
+    const style=`color:${canvasColor(n.ink)||'var(--text)'};background:${canvasColor(n.fill,'textHighlight')||'transparent'}`;
+    return `<article class="${classes}" ${attrs}><div class="card-drag canvas-text-body" style="${style}">${esc(n.body)}</div>
+      ${p.canvasLocked?'':`<div class="canvas-sticker-actions">${pin}${button('edit-node','more',t('edit'),id)}</div>`}</article>`;
   }
   const edit=p.canvasLocked?'':button('edit-node','more',t('edit'),id);
   return `<article class="${classes}" ${attrs}><div class="card-drag" title="${t('select')}"><span class="type-icon">${icon(typeIcons[n.type])}</span>${n.type==='project'?`<span class="project-badge">${t('project')}</span>`:''}<div class="canvas-card-actions">${pin}${edit}</div></div><h2>${esc(n.title)}</h2>${cardBody(n,p,t)}<div class="card-foot"><span>${n.type==='project'?'LILAXY WORKSPACE':t(n.type==='tasks'?'boards':n.type==='links'?'linkList':n.type==='tags'?'tagList':n.type)}</span><span class="card-connector-mark">${icon('link')}</span></div></article>`;
@@ -44,8 +51,8 @@ export function shell(state,ui,t) {
 }
 export function canvasView(p,ui,t) {
   const locked=!!p.canvasLocked;
-  const editTools=locked?'':`<i></i>${button('new-note','note',t('note'))}${button('new-tasks','check',t('taskList'))}${button('new-links','link',t('linkList'))}<i></i>${button('tool-connect','canvas',t('connect'),`aria-pressed="${ui.tool==='connect'}"`)}${button('open-stickers','sticker',t('canvasStickers'))}${button('add-menu','plus',t('newCard'))}`;
-  return `<div id="canvas-viewport" class="canvas-viewport ${locked?'canvas-locked':ui.tool==='connect'?'connecting':''}" aria-label="${t('canvas')}"><div class="canvas-world" id="canvas-world"><svg class="connections" id="connections" aria-label="${t('connected')}"></svg><div id="nodes">${p.nodes.map(n=>nodeCard(n,p,t,ui.selected)).join('')}</div></div>${p.nodes.length||locked?'':empty(t)}<div class="canvas-lock">${button('toggle-canvas-lock',locked?'lock':'unlock',t(locked?'unlockCanvas':'lockCanvas'),`aria-pressed="${locked}"`)}</div><div class="canvas-top-label"><span class="live-dot"></span>${esc(p.name)}<span>/</span>${t('canvas')}</div><div class="canvas-instruction">${icon(ui.tool==='connect'?'link':'pointer')}<span>${t(ui.tool==='connect'?'connectHint':'hint')}</span></div><div class="canvas-toolbar" role="toolbar" aria-label="${t('shortcuts')}">${button('tool-select','pointer',t('select'),`aria-pressed="${locked||ui.tool==='select'}"`)}${editTools}</div><div class="canvas-navigation"><button id="minimap" class="minimap" data-action="fit" title="${t('fit')}" aria-label="${t('minimap')}"></button><div class="zoom-controls">${button('zoom-out','minus',t('zoomOut'))}<button class="zoom-value" data-action="fit" title="${t('fit')}">100%</button>${button('zoom-in','plus',t('zoomIn'))}<i></i>${button('fit','fit',t('fit'))}</div></div><div class="canvas-bottom-label">${icon('canvas')}<span>${t('panHint')}</span></div></div>`;
+  const editTools=locked?'':`<i></i>${button('new-note','note',t('note'))}${button('new-tasks','check',t('taskList'))}${button('drawing-menu','pencil',t('canvasDraw'),`aria-pressed="${['marker','highlighter'].includes(ui.tool)}"`)}<i></i>${button('tool-connect','canvas',t('connect'),`aria-pressed="${ui.tool==='connect'}"`)}${button('open-stickers','sticker',t('canvasStickers'))}${button('add-menu','plus',t('newCard'))}`;
+  return `<div id="canvas-viewport" class="canvas-viewport ${locked?'canvas-locked':ui.tool==='connect'?'connecting':['marker','highlighter'].includes(ui.tool)?'canvas-drawing':''}" aria-label="${t('canvas')}"><div class="canvas-world" id="canvas-world"><svg class="connections" id="connections" aria-label="${t('connected')}"></svg><svg class="canvas-ink-preview" aria-hidden="true"></svg><div id="nodes">${p.nodes.map(n=>nodeCard(n,p,t,ui.selected)).join('')}</div></div>${p.nodes.length||locked?'':empty(t)}<div class="canvas-lock">${button('toggle-canvas-lock',locked?'lock':'unlock',t(locked?'unlockCanvas':'lockCanvas'),`aria-pressed="${locked}"`)}</div>${locked?'':`<div class="canvas-edge-tools" hidden><select data-edge-style aria-label="${t('edgeStyle')}">${edgeStyles.map(style=>`<option value="${style}">${t('edge_'+style)}</option>`).join('')}</select></div>`}<div class="canvas-top-label"><span class="live-dot"></span>${esc(p.name)}<span>/</span>${t('canvas')}</div><div class="canvas-instruction">${icon(ui.tool==='connect'?'link':'pointer')}<span>${t(ui.tool==='connect'?'connectHint':['marker','highlighter'].includes(ui.tool)?'canvasDrawHint':'hint')}</span></div><div class="canvas-toolbar" role="toolbar" aria-label="${t('shortcuts')}">${button('tool-select','pointer',t('select'),`aria-pressed="${locked||ui.tool==='select'}"`)}${editTools}</div><div class="canvas-navigation"><button id="minimap" class="minimap" data-action="fit" title="${t('fit')}" aria-label="${t('minimap')}"></button><div class="zoom-controls">${button('zoom-out','minus',t('zoomOut'))}<button class="zoom-value" data-action="fit" title="${t('fit')}">100%</button>${button('zoom-in','plus',t('zoomIn'))}<i></i>${button('fit','fit',t('fit'))}</div></div><div class="canvas-bottom-label">${icon('canvas')}<span>${t('panHint')}</span></div></div>`;
 }
 export function notesView(p,ui,t) {
   const query=ui.search.toLocaleLowerCase();

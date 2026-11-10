@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {timeField,formatTime} from '../dist/time-field.js';
 import { calendarTimeGrid, mountCalendarClock, mountCalendarGrid, timedEntries, timedRange } from '../dist/calendar-grid.js';
 import test from 'node:test';
 import { calendarEvents, dayEvents, defaultJob, emptyPersonal, eventColors, monthTotals, shiftTotals, validDate, validShift } from '../dist/personal-model.js';
@@ -56,7 +57,7 @@ test('the calendar and daily agenda include shifts for both pay types, including
   assert.equal(nextDay[0].color, '#9c9db4');
   const calendar = calendarView(calendarEvents(personal), night.date, 'month', 'en', t);
   assert.match(calendar, /data-life="shift"\s+data-job="job" data-id="night"/);
-  assert.match(calendar, /22:00 – 06:00 \(\+1\)/);
+  assert.match(calendar, /10:00 PM – 6:00 AM \(\+1\)/);
   assert.match(dayView(personal, '2026-12-01', 'en', t, true), /Night shift/);
   assert.match(calendar, /Salaried job/);
 
@@ -264,4 +265,15 @@ test('the calendar clock moves each minute and follows today across midnight', t
   t.mock.timers.tick(60000);
   assert.equal(indicator.parentElement, null);
   stop();
+});
+
+test('time controls use the site language and keep the saved value in 24-hour form',()=>{
+  for(const lang of ['ru','uk','en']){
+    const html=timeField('start','13:05',key=>key,lang);
+    assert.match(html,/name="start" value="13:05"/);
+    assert.equal(html.includes('data-time-period'),lang==='en');
+    assert.equal(formatTime('13:05',lang),lang==='en'?'1:05 PM':'13:05');
+  }
+  assert.equal(formatTime('00:00','en'),'12:00 AM');
+  assert.equal(formatTime('12:00','en'),'12:00 PM');
 });

@@ -13,7 +13,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
   const ui = { plansDate: initialDate, calendarDate: initialDate, calendarMode: 'week', month: initialDate.slice(0, 7), jobId: '' };
   const data = () => state().personal ?? emptyPersonal();
   const activeJob = () => data().jobs.find(job => job.id === ui.jobId) ?? data().jobs[0];
-  const weather = mountWeather(t);
+  const weather = mountWeather(t,()=>state().lang);
   let stopCalendarClock, stopCalendarGrid, previousView;
 
   function render(container, view) {
@@ -34,7 +34,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       const grid = container.querySelector('[data-calendar-scroll]');
       if (grid) {
         stopCalendarGrid = mountCalendarGrid(grid, (slot, range) => {
-          editEvent(null, range.date, t, entryEditor(slot, 'events'), range);
+          editEvent(null, range.date, t, entryEditor(slot, 'events'), range, lang);
         }, position, resizeCalendarEvent, moveCalendarEvent);
         stopCalendarClock = mountCalendarClock(grid);
       }
@@ -76,7 +76,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
     const next = slot ? document.querySelector(slot) : [...document.querySelectorAll('#view [data-life], #view [data-life-check], #view [data-life-value]')]
       .find(el => life === el.dataset.life && lifeCheck === el.dataset.lifeCheck && lifeValue === el.dataset.lifeValue &&
         id === el.dataset.id && job === el.dataset.job && (life !== 'calendar-select' || date === el.dataset.date));
-    (next ?? document.querySelector('#view h1'))?.focus({ preventScroll: true });
+    (next?.closest('[data-time-field]')?.querySelector('select') ?? next ?? document.querySelector('#view h1'))?.focus({ preventScroll: true });
   }
 
   function editor(save, remove) {
@@ -149,7 +149,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
     }, () => {
       mutate(() => { job.shifts = job.shifts.filter(entry => entry.id !== shift.id); }, true);
       redrawAt(target);
-    }));
+    }), state().lang);
   }
 
   function click(target) {
@@ -166,7 +166,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       }
       case 'event': {
         const item = personal.events.find(event => event.id === id);
-        editEvent(item, date, t, entryEditor(target, 'events', item));
+        editEvent(item, date, t, entryEditor(target, 'events', item), {}, state().lang);
         return;
       }
       case 'city':
@@ -224,7 +224,7 @@ export function personalWorkspace({ state, t, mutate, confirm, redraw, notify })
       const field = lifeValue === 'shift-start' ? 'start' : 'end';
       const edited = { ...shift, [field]: target.value };
       if (!validShift(edited)) {
-        target.value = shift[field];
+        redrawAt(target);
         notify(t(edited.start === edited.end ? 'equalShiftTimes' : 'requiredTime'));
         return;
       }

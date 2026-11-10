@@ -591,3 +591,11 @@ button.life-time-date:hover, .life-time-date[data-selected] { background: var(--
 :root:not([data-theme=dark]) .life-time-event{color:#242537;border-inline-start-color:color-mix(in srgb,var(--event-color) 65%,#242537);background:color-mix(in srgb,var(--event-color) 24%,#fff)}
 :root:not([data-theme=dark]) .life-time-event:hover{background:color-mix(in srgb,var(--event-color) 34%,#fff)}
 .life-time-event small{color:inherit;opacity:.9}
+
+.life-time-picker select{color:var(--text);min-width:0}
+.dialog-body .life-time-picker [data-time-period],.life-shifts .life-time-picker [data-time-period]{min-width:44px}
+@media(max-width:420px){.life-shift-times{grid-template-columns:minmax(0,1fr)}}
+.life-shifts .life-time-picker{min-width:103px}
+.life-shifts .life-time-picker:has([data-time-period]){min-width:150px}
+.life-shifts .life-time-picker select{flex:1;width:0;padding:4px 2px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.life-event-control > .life-time-picker{border:0}}

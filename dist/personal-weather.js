@@ -1,3 +1,4 @@
+import { formatTime } from './time-field.js';
 import { icon } from './icons.js';
 import { esc } from './model.js';
 import { today, validCity } from './personal-model.js';
@@ -43,7 +44,7 @@ function condition(code, day) {
 }
 
 const degrees = value => Number.isFinite(value) ? Math.round(value) + '°' : '—';
-function forecastView(data, t) {
+function forecastView(data, t, lang) {
   const { current, hourly } = data;
   const [symbol, description] = condition(current.weather_code, current.is_day);
   const temperatures = hourly.temperature_2m.filter(Number.isFinite);
@@ -53,12 +54,12 @@ function forecastView(data, t) {
     <ol class="life-hours" tabindex="0" aria-label="${t('hourlyWeather')}">${hourly.time.map((time, i) => {
       const [iconName, label] = condition(hourly.weather_code[i], hourly.is_day[i]);
       const rain = hourly.precipitation_probability[i];
-      return `<li><time>${esc(time.slice(11, 16))}</time><span role="img" aria-label="${t(label)}" title="${t(label)}">${icon(iconName)}</span>
+      return `<li><time>${esc(formatTime(time.slice(11, 16),lang))}</time><span role="img" aria-label="${t(label)}" title="${t(label)}">${icon(iconName)}</span>
         <strong>${degrees(hourly.temperature_2m[i])}</strong><small title="${t('precipitation')}">${Number.isFinite(rain) ? rain + '%' : '—'}</small></li>`;
     }).join('')}</ol>`;
 }
 
-export function mountWeather(t) {
+export function mountWeather(t, language) {
   let cache;
   function show(container, city, retry = false) {
     if (!city) {
@@ -79,7 +80,7 @@ export function mountWeather(t) {
       if (!container.isConnected || cache !== entry) return;
       container.innerHTML = `<div class="life-weather-location">${icon('pin')}<strong>${esc(city.name)}</strong>
         <span>${esc(city.region)}</span></div>
-        ${entry.data ? forecastView(entry.data, t) :
+        ${entry.data ? forecastView(entry.data, t, language()) :
         entry.error ? `${emptyLine('weatherCloud', t('weatherError'))}${lifeButton('weather-retry', 'refresh', t('retryWeather'))}` :
         `<p class="life-weather-status">${t('weatherLoading')}</p>`}
         <a class="life-weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>`;

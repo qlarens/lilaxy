@@ -1,3 +1,4 @@
+import { formatTime } from './time-field.js';
 import { esc } from './model.js';
 import { dayEvents, shiftDate, minutesOf, today, asDate, validDate } from './personal-model.js';
 
@@ -64,9 +65,9 @@ export function timedEntries(events, date) {
   return entries;
 }
 
-function eventChip(event, date, segment) {
+function eventChip(event, date, segment, lang) {
   const { start, end, depth, stackDepth, layer, overlap } = segment ?? {};
-  const subtitle = segment ? `${time(start)} – ${time(end)}` : '';
+  const subtitle = segment ? `${formatTime(time(start),lang)} – ${formatTime(time(end),lang)}` : '';
   const position = segment ? `--start:${start};--duration:${end - start};--depth:${depth};--stack-depth:${stackDepth};--layer:${layer}` : '';
   const resize = segment && !event.jobId && (date === event.endDate ||
     end === dayMinutes && event.end === '00:00' && shiftDate(date, 1) === event.endDate);
@@ -82,10 +83,10 @@ function eventChip(event, date, segment) {
     ${resize ? `<span class="life-time-resize" data-time-resize data-start="${start}" data-end="${end}" data-minimum-end="${minimumEnd}" aria-hidden="true"></span>` : ''}</button>`;
 }
 
-export function calendarTimeGrid(events, dates, current, selected, formatDate, t) {
-  const hours = Array.from({ length: 24 }, (_, hour) => time(hour * 60));
+export function calendarTimeGrid(events, dates, current, selected, formatDate, t, lang) {
+  const hours = Array.from({ length: 24 }, (_, hour) => formatTime(time(hour * 60),lang));
   const days = dates.map(date => ({ date, entries: date ? dayEvents(events, date) : [] }));
-  return `<div class="life-time-scroll" role="region" aria-label="${t('calendarView')}" data-calendar-scroll>
+  return `<div class="life-time-scroll" role="region" aria-label="${t('calendarView')}" data-calendar-scroll data-clock-lang="${esc(lang||'ru')}">
     <div class="life-time-grid ${days.length === 1 ? 'single-day' : ''}">
       <div class="life-time-head">
         <div class="life-time-corner"></div>
@@ -96,14 +97,14 @@ export function calendarTimeGrid(events, dates, current, selected, formatDate, t
             <span>${esc(formatDate(date, { weekday: 'short' }))}</span><strong>${Number(date.slice(-2))}</strong></div>`;
         }).join('')}
         <div class="life-time-all-label">${t('allDay')}</div>
-        ${days.map(({ date, entries }) => `<div class="life-time-all" data-all-date="${date}">${entries.filter(event => event.allDay).map(event => eventChip(event, date)).join('')}</div>`).join('')}
+        ${days.map(({ date, entries }) => `<div class="life-time-all" data-all-date="${date}">${entries.filter(event => event.allDay).map(event => eventChip(event, date, null, lang)).join('')}</div>`).join('')}
       </div>
       <div class="life-time-body">
         <div class="life-time-axis" aria-hidden="true">${hours.map(hour => `<span>${hour}</span>`).join('')}</div>
         ${days.map(({ date, entries }) => `<div class="life-time-column" ${date ? `data-time-date="${date}"` : ''}>
           ${date ? hours.map((hour, index) => `<button type="button" class="life-time-slot" data-time-minute="${index * 60}"
             tabindex="${index === 8 ? 0 : -1}" aria-label="${esc(`${t('newEvent')} · ${formatDate(date, { day: 'numeric', month: 'short' })}, ${hour}`)}"></button>`).join('') : ''}
-          ${timedEntries(entries, date).map(segment => eventChip(segment.event, date, segment)).join('')}
+          ${timedEntries(entries, date).map(segment => eventChip(segment.event, date, segment, lang)).join('')}
         </div>`).join('')}
       </div>
     </div>
@@ -137,6 +138,7 @@ export function mountCalendarClock(scroll) {
 }
 
 export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent) {
+  const clock=minute=>formatTime(time(minute),scroll.dataset?.clockLang);
   const head = scroll.querySelector('.life-time-head');
   const column = scroll.querySelector('[data-time-date]');
   scroll.scrollTop = previous?.top ?? (column?.offsetHeight ?? 0) / 3;
@@ -159,7 +161,7 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     chip.style.setProperty('--duration', end - start);
     chip.toggleAttribute('data-compact', end - start < 30);
     chip.toggleAttribute('data-short', end - start >= 30 && end - start < 45);
-    timeLabel.textContent = `${time(start)} – ${time(end)}`;
+    timeLabel.textContent = `${clock(start)} – ${clock(end)}`;
   }
 
   function update() {
@@ -196,7 +198,7 @@ export function mountCalendarGrid(scroll, open, previous, resizeEvent, moveEvent
     if (!preview.isConnected) drag.column.append(preview);
     preview.style.setProperty('--start', drag.start);
     preview.style.setProperty('--duration', drag.end - drag.start);
-    preview.textContent = `${time(drag.start)} – ${time(drag.end)}`;
+    preview.textContent = `${clock(drag.start)} – ${clock(drag.end)}`;
   }
 
   function autoScroll() {

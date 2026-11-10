@@ -28,3 +28,16 @@ test('canvas locks and sticker choices survive a workspace round trip',()=>{
     target[key]=previous;
   }
 });
+
+test('canvas text, ink and styled connections survive round trips with bounded data',()=>{
+  const state=seed(),project=state.projects[0];
+  const text={...createNode('text','Label'),body:'My label',ink:'rose',fill:'amber'};
+  const stroke={...createNode('stroke','Marker'),width:40,height:35,ink:'teal',brush:'marker',points:[[12,12],[28,23]]};
+  const edge={id:'label-link',from:text.id,to:project.nodes[0].id,style:'longDash'};
+  project.nodes.push(text,stroke);project.edges.push(edge);
+  assert.equal(validateState(state),true);
+  assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+  for(const [target,key,value] of [[text,'ink','url(unsafe)'],[stroke,'points',[[12,12],[41,12]]],[edge,'style','unknown']]){
+    const previous=target[key];target[key]=value;assert.equal(validateState(state),false);target[key]=previous;
+  }
+});

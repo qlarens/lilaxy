@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { esc } from './model.js';
+import { formatTime } from './time-field.js';
 import { asDate, today, shiftDate, weekStart, calendarEvents, dayEvents } from './personal-model.js';
 import { calendarTimeGrid } from './calendar-grid.js';
 import { renderColoredText } from './text-colors.js';
@@ -50,18 +51,19 @@ function notesPanel(notes, date, t) {
   return panel('note', t('dayNotes'), lifeIcon('note', 'plus', t('newPersonalNote'), `data-date="${date}"`), list);
 }
 
-function eventTime(event, date, t) {
-  if (event.jobId) return `${event.start} – ${event.end}${event.end < event.start ? ' (+1)' : ''}`;
+function eventTime(event, date, t, lang) {
+  const start=formatTime(event.start,lang),end=formatTime(event.end,lang);
+  if (event.jobId) return `${start} – ${end}${event.end < event.start ? ' (+1)' : ''}`;
   if (event.allDay || (date > event.date && date < event.endDate)) return t('allDay');
-  if (event.date === event.endDate) return `${event.start} – ${event.end}`;
-  return date === event.date ? `${event.start} →` : `→ ${event.end}`;
+  if (event.date === event.endDate) return `${start} – ${end}`;
+  return date === event.date ? `${start} →` : `→ ${end}`;
 }
 
-function agenda(events, date, t) {
+function agenda(events, date, t, lang) {
   if (!events.length) return emptyLine('calendar', t('noDayEvents'));
   return `<ul class="life-list">${events.map(event => `<li><button type="button" class="life-event" data-life="${event.jobId ? 'shift' : 'event'}"
     ${event.jobId ? `data-job="${esc(event.jobId)}"` : ''} ${itemRef(event)} style="--event-color:${event.color}">
-    <span class="life-event-time">${eventTime(event, date, t)}</span><strong>${esc(event.title)}</strong>
+    <span class="life-event-time">${eventTime(event, date, t, lang)}</span><strong>${esc(event.title)}</strong>
     ${event.jobId ? `<small>${t('calendarShift')}</small>` : event.body ? `<small>${renderColoredText(event.body)}</small>` : ''}</button></li>`).join('')}</ul>`;
 }
 
@@ -83,7 +85,7 @@ export function dayView(data, date, lang, t, dashboard) {
     ${dashboard ? '' : dateControls}
     <div class="life-dashboard">
       ${tasksPanel(tasks, date, t)}
-      ${dashboard ? panel('calendar', t('dayAgenda'), lifeIcon('event', 'plus', t('newEvent'), `data-date="${date}"`), agenda(dayEvents(calendarEvents(data), date), date, t)) : ''}
+      ${dashboard ? panel('calendar', t('dayAgenda'), lifeIcon('event', 'plus', t('newEvent'), `data-date="${date}"`), agenda(dayEvents(calendarEvents(data), date), date, t, lang)) : ''}
       ${notesPanel(notes, date, t)}
       ${dashboard ? panel('weatherCloud', t('weather'), lifeIcon('city', 'pin', t(data.city ? 'changeCity' : 'chooseCity')), '<div data-weather aria-live="polite"></div>') : ''}
     </div></div>`;
@@ -110,7 +112,7 @@ export function calendarView(events, date, mode, lang, t) {
     ${Array.from({ length: 7 }, (_, i) => `<span class="life-weekday">${esc(formatDate(shiftDate('2024-01-01', i), lang, { weekday: 'short' }))}</span>`).join('')}
     ${Array.from({ length: 42 }, (_, i) => dayCell(shiftDate(start, i))).join('')}</div>` :
     calendarTimeGrid(events, mode === 'day' ? [date] : Array.from({ length: 7 }, (_, i) => shiftDate(start, i)), current, date,
-      (cell, options) => formatDate(cell, lang, options), t);
+      (cell, options) => formatDate(cell, lang, options), t, lang);
   return `<div class="life-page life-calendar-page ${mode === 'month' ? 'is-month' : ''}">
     <header class="life-page-head"><h1 tabindex="-1">${t('personalCalendar')}</h1>${lifeButton('event', 'plus', t('newEvent'), `data-date="${date}"`, 'primary-button')}</header>
     <section class="life-panel life-calendar">
@@ -123,6 +125,6 @@ export function calendarView(events, date, mode, lang, t) {
       <div class="life-calendar-heading"><h2>${esc(periodTitle)}</h2>
         ${dateField('calendar-date', date, `data-life-value="calendar-date" aria-label="${t('date')}"`)}</div>
       ${calendarGrid}</section>
-    ${mode === 'month' ? panel('calendar', esc(dateLabel(date, lang)), lifeIcon('event', 'plus', t('newEvent'), `data-date="${date}"`), agenda(dayEvents(events, date), date, t)) : ''}
+    ${mode === 'month' ? panel('calendar', esc(dateLabel(date, lang)), lifeIcon('event', 'plus', t('newEvent'), `data-date="${date}"`), agenda(dayEvents(events, date), date, t, lang)) : ''}
     </div>`;
 }

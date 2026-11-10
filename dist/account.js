@@ -3,6 +3,7 @@ import { esc,seed,validateState,normalizeBoards,loadState } from './model.js';
 import { openDialog } from './dialogs.js';
 import { translate } from './i18n.js';
 import { emptyPersonal } from './personal-model.js';
+import { icon } from './icons.js';
 import { avatarData } from './avatar.js';
 import { languages,preferredLanguage,showCookies,readDevicePreferences,chooseDevicePreference,resolveTheme } from './preferences.js';
 import { collaborationDialogs } from './sharing.js';
@@ -76,12 +77,16 @@ async function initialState(){
  });
 }
 export async function openAccount(){
- let user;
- for(;;){try{if(new URLSearchParams(location.search).has('add')){user=await signIn();break;}({user}=await api('auth/me','GET',undefined,{'X-Lilaxy-Account':currentHandle()}));break;}catch(error){if(error.status===401){user=await signIn();break;}
+ let user, signedIn=false;
+ for(;;){try{if(new URLSearchParams(location.search).has('add')){user=await signIn();signedIn=true;break;}({user}=await api('auth/me','GET',undefined,{'X-Lilaxy-Account':currentHandle()}));break;}catch(error){if(error.status===401){user=await signIn();signedIn=true;break;}
   await new Promise(resolve=>{document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><h1>Lilaxy</h1><p>${text('network')}</p><button>${text('retry')}</button></section></main>`;document.querySelector('.auth-card button').onclick=resolve;});}}
  expectedUser=user.id;canonical(user);
  let remote;
- for(;;){try{remote=await api('workspace');break;}catch{await new Promise(resolve=>{document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><p>${text('network')}</p><button>${text('retry')}</button></section></main>`;document.querySelector('.auth-card button').onclick=resolve;});}}
+ for(;;){try{
+   if(!signedIn){await api('auth/select','POST',{});signedIn=true;}
+   remote=await api('workspace');break;
+ }catch(error){
+   if(error.status===401){location.replace(location.pathname);await new Promise(()=>{});}await new Promise(resolve=>{document.querySelector('#app').innerHTML=`<main class="auth-page"><section class="auth-card"><p>${text('network')}</p><button>${text('retry')}</button></section></main>`;document.querySelector('.auth-card button').onclick=resolve;});}}
  const key='lilaxy.pending.'+user.id;
  let pending=null;try{pending=JSON.parse(localStorage.getItem(key));if(pending&&(!validateState(pending.state)||pending.known&&!Array.isArray(pending.known)))pending=null;}catch{}
 
@@ -91,8 +96,20 @@ export async function openAccount(){
  if(loaded)remote.state=loaded.state;
  const state=pending?normalize(pending.state):remote.state||await initialState();
  lang=state.lang;
- let status='saved';
+ let status='saved', checkingSession=false, sessionEnded=false;
  const sync=workspaceSync({api,remote,pending,state,key,normalize,onStatus(value){status=value;decorate();}});
+ function expireSession(){
+  if(sessionEnded)return;
+  sessionEnded=true;sync.endSession();location.reload();
+ }
+ async function checkSession(){
+  if(document.hidden||checkingSession||sessionEnded)return;
+  checkingSession=true;
+  try{await api('auth/status');}catch(error){if(error.status===401)expireSession();}
+  finally{checkingSession=false;}
+ }
+ setInterval(checkSession,10000);
+ document.addEventListener('visibilitychange',checkSession);
  function download(){
   const snapshot=sync.queued();
   if(!snapshot)return;
@@ -103,7 +120,7 @@ export async function openAccount(){
  async function leave(path,logout=false){
   try{
    await sync.prepare();
-   if(logout)await api('auth/logout','POST',{});
+   if(logout){await api('auth/logout','POST',{});sessionEnded=true;}
    location.assign(path);
   }catch(error){alert(text(error.message));}
  }
@@ -150,7 +167,8 @@ export async function openAccount(){
     <div class="sharing-list" data-accounts aria-live="polite">${text('loading')}</div>
     <div class="account-actions account-switch-actions"><button type="button" class="secondary-button" data-add-account>${text('addAccount')}</button>
     <button type="button" class="secondary-button" data-credentials>${text('credentials')}</button>
-    <button type="button" class="secondary-button" data-logout>${text('logout')}</button></div>
+    <button type="button" class="secondary-button account-logout" data-logout>${icon('logout')}${text('logout')}</button></div>
+    <button type="button" class="secondary-button" data-sessions>${icon('monitor')}${text('activeSessions')}</button>
    </div>
    <div class="account-section">
     <h3>${text('backups')}</h3>
@@ -178,6 +196,7 @@ export async function openAccount(){
   dialog.querySelector('[data-add-account]').onclick=()=>leave('/?add=1');
   dialog.querySelector('[data-credentials]').onclick=openCredentials;
   dialog.querySelector('[data-logout]').onclick=()=>leave('/',true);
+  dialog.querySelector('[data-sessions]').onclick=openSessions;
   api('auth/accounts').then(({accounts})=>{
    list.innerHTML=accounts.map(other=>{
     const name=other.displayName||other.email;
@@ -194,6 +213,43 @@ export async function openAccount(){
    list.querySelectorAll('img').forEach(image=>image.addEventListener('error',()=>image.remove(),{once:true}));
    list.querySelectorAll('a').forEach(link=>link.onclick=event=>{event.preventDefault();leave(link.getAttribute('href'));});
   }).catch(()=>{list.textContent=text('network');});
+ }
+ function openSessions(){
+  openDialog({title:text('activeSessions'),t:text,body:`<p class="column-hint">${text('trustedSessionHint')}</p>
+    <div class="sharing-list" data-session-list aria-live="polite">${text('loading')}</div><p class="auth-error" role="alert"></p>`,
+    footer:`<button type="button" class="secondary-button" data-session-back>${text('backToAccount')}</button>`});
+  const dialog=document.querySelector('#editor'),list=dialog.querySelector('[data-session-list]');
+  const error=dialog.querySelector('.auth-error');
+  dialog.querySelector('[data-session-back]').onclick=openSettings;
+  const stamp=new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short',hour12:lang==='en'});
+  const label=agent=>{
+    const browser=/Edg|Edge/i.test(agent)?'Edge':/Chrome|CriOS/i.test(agent)?'Chrome':/Firefox|FxiOS/i.test(agent)?'Firefox':/Safari/i.test(agent)?'Safari':'';
+    const system=/iPhone|iPad/i.test(agent)?'iOS':/Android/i.test(agent)?'Android':/Windows/i.test(agent)?'Windows':/Macintosh/i.test(agent)?'macOS':/Linux/i.test(agent)?'Linux':'';
+    return [browser,system].filter(Boolean).join(' · ')||text('unknownDevice');
+  };
+  async function draw(){
+   try{
+    const {sessions}=await api('auth/sessions');
+    if(!list.isConnected)return;
+    const mayRevoke=sessions.some(session=>session.current&&session.trusted);
+    list.innerHTML=sessions.map(session=>`<div class="sharing-row"><span><strong>${esc(label(session.agent))}</strong>
+      <small>${esc(stamp.format(session.createdAt))}${session.current?' · '+text('currentSession'):''}${session.trusted?' · '+text('trustedDevice'):''}</small></span>
+      ${mayRevoke||session.current?`<button type="button" class="secondary-button" data-session-id="${esc(session.id)}" data-current="${session.current}">${text('revokeSession')}</button>`:''}</div>`).join('');
+   }catch(failure){if(list.isConnected){list.textContent='';error.textContent=text(failure.message);}}
+  }
+  list.onclick=async event=>{
+   const button=event.target.closest('[data-session-id]');
+   if(!button||button.disabled||!confirm(text('revokeSessionConfirm')))return;
+   button.disabled=true;error.textContent='';
+   try{
+    if(button.dataset.current==='true')await sync.prepare();
+    const result=await api('auth/sessions','DELETE',{id:button.dataset.sessionId});
+    if(result.current){sessionEnded=true;sync.endSession();location.assign('/');return;}
+    await draw();
+   }catch(failure){error.textContent=text(failure.message);}
+   finally{button.disabled=false;}
+  };
+  draw();
  }
  function openCredentials(){
   openDialog({title:text('credentials'),t:text,body:`<label>${text('email')}<input type="email" name="email" autofocus value="${esc(user.email)}" maxlength="254" required autocomplete="email"></label><label>${text('newPassword')}<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>${text('passwordHint')}</small></label><label>${text('currentPassword')}<input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password"></label><p class="auth-error" role="alert"></p>`,onSubmit:async(values,dialog)=>{
@@ -223,5 +279,5 @@ export async function openAccount(){
   return {...dialogs,mark};
  }
  function save(next){lang=next.lang;sync.save(next);}
- return {state,loadError:!!loaded?.error,save,decorate,openSettings,start,shared:sync.shared};
+ return {state,onboardingKey:remote.state?null:'lilaxy.tour.'+user.id,loadError:!!loaded?.error,save,decorate,openSettings,start,shared:sync.shared};
 }

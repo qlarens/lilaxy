@@ -51,6 +51,10 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
   const sessionAge=30*86400;
   return async(req,res,pathname)=>{
     const cookies=new Map((req.headers.cookie||'').split(';').map(part=>part.trim().split('=')).filter(part=>part.length===2));
+    const deviceName=cookieName+'_device';
+    const existingDevice=cookies.get(deviceName);
+    const device=/^[a-f0-9]{64}$/.test(existingDevice||'')?existingDevice:randomBytes(32).toString('hex');
+    const agent=(req.headers['user-agent']||'').slice(0,300);
     const session=async token=>/^[a-f0-9]{64}$/.test(token||'')?db.session(hashToken(token)):null;
     const accountIds=[...cookies.keys()].filter(name=>name.startsWith(cookieName+'_'))
       .map(name=>name.slice(cookieName.length+1)).filter(id=>uuid.test(id)).slice(0,8);
@@ -83,13 +87,13 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
             user=await db.findUser(email);const valid=await verifyPassword(password,user?.password_hash||dummyHash);
             if(!user||!valid)throw fail(401,'invalid_credentials');
           }
-          const token=randomBytes(32).toString('hex');await db.addSession(hashToken(token),user.id);
+          const token=randomBytes(32).toString('hex');await db.addSession(hashToken(token),user.id,device,agent);
           const base=[sessionCookies(token,sessionAge)].flat();
           const oldToken=cookies.get(cookieName),oldUser=await session(oldToken);
           const legacy=oldUser&&oldUser.id!==user.id&&!accountIds.includes(oldUser.id)&&accountIds.length<7
             ?[cookie(oldToken,sessionAge,accountCookie(oldUser.id))]:[];
           const removed=accountIds.length>=8&&!accountIds.includes(user.id)?[cookie('',0,accountCookie(accountIds.at(-1)))]:[];
-          res.setHeader('Set-Cookie',[...base,cookie(token,sessionAge,accountCookie(user.id)),...legacy,...removed]);
+          res.setHeader('Set-Cookie',[...base,cookie(token,sessionAge,accountCookie(user.id)),...legacy,...removed,cookie(device,31536000,deviceName)]);
           return send(200,{user:publicUser(user)});
         }finally{activeAuth--;}
       }
@@ -108,6 +112,29 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
       const token=(uuid.test(expected||'')&&cookies.get(accountCookie(expected)))||cookies.get(cookieName);
       const user=await session(token);if(!user)throw fail(401,'unauthorized');
       if(pathname!=='/api/auth/me'&&req.headers['x-lilaxy-user']!==user.id)throw fail(401,'account_changed');
+      const sessionHash=hashToken(token);
+      if(pathname==='/api/auth/select'&&req.method==='POST'){
+        await db.rememberDevice?.(sessionHash,device,agent);
+        res.setHeader('Set-Cookie',[...[sessionCookies(token,sessionAge)].flat(),cookie(device,31536000,deviceName)]);
+        return send(200,{ok:true});
+      }
+      if(pathname==='/api/auth/status'&&req.method==='GET')return send(200,{ok:true});
+      if(pathname==='/api/auth/sessions'&&req.method==='GET'){
+        return send(200,{sessions:await db.listSessions(user.id,sessionHash)});
+      }
+      if(pathname==='/api/auth/sessions'&&req.method==='DELETE'){
+        const data=await body(req);
+        if(typeof data?.id!=='string'||!/^[a-f0-9]{64}$/.test(data.id))throw fail(400,'sessionMissing');
+        const result=await db.revokeSession(user.id,sessionHash,data.id);
+        if(result==='trustedSessionRequired')throw fail(403,result);
+        if(result==='sessionMissing')throw fail(404,result);
+        if(result==='unauthorized')throw fail(401,result);
+        if(result==='current'){
+          const base=token===cookies.get(cookieName)?[sessionCookies('',0)].flat():[];
+          res.setHeader('Set-Cookie',[...base,cookie('',0,accountCookie(user.id))]);
+        }
+        return send(200,{current:result==='current'});
+      }
       if(pathname==='/api/auth/profile'&&req.method==='PUT'){
         const data=await body(req);
         const username=typeof data?.username==='string'?data.username.trim().toLowerCase():'';

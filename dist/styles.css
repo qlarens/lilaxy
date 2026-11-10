@@ -461,3 +461,37 @@ dialog.md-palette-used{animation:none}
 .sticker-picker button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .sticker-picker svg{max-width:96px}
 @media (max-width:420px){.sticker-picker{gap:6px}.sticker-picker button{padding:6px}.canvas-lock{top:8px;right:8px}}
+
+.canvas-edge-tools{position:absolute;z-index:9;transform:translate(-50%,-100%)}
+.canvas-edge-tools select{max-width:calc(100vw - 20px);padding:7px 9px;border:1px solid var(--accent);border-radius:7px;background:var(--surface);color:var(--text)}
+.edge-selected .edge-line{stroke:var(--accent-strong);stroke-width:2.5}
+.edge-line{stroke-linecap:round}
+.canvas-ink-preview{position:absolute;inset:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:6}
+.canvas-drawing,.canvas-drawing .canvas-card,.canvas-drawing .card-drag{cursor:crosshair}
+.canvas-card.type-text,.canvas-card.type-stroke{padding:0;border:0;background:none;box-shadow:none}
+.type-text .canvas-text-body{margin:0;padding:12px;display:block;min-height:36px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.4}
+.type-text .canvas-sticker-actions,.type-stroke .canvas-sticker-actions{top:auto;bottom:100%}
+.type-text:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions,.type-stroke:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions{opacity:1}
+.type-text.selected .canvas-text-body,.type-stroke.selected svg{outline:1px dashed var(--accent);outline-offset:3px}
+.canvas-card.type-stroke,.type-stroke .card-drag{pointer-events:none}
+.type-stroke .card-drag{margin:0;padding:0;min-height:0;display:block}
+.type-stroke svg{display:block;width:100%;height:auto;overflow:visible}
+.type-stroke polyline{pointer-events:stroke;cursor:grab}
+.canvas-locked .type-stroke polyline,.canvas-pinned.type-stroke polyline{cursor:default}
+.type-stroke .canvas-sticker-actions{pointer-events:none}
+.type-stroke:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions{pointer-events:auto}
+.drawing-colors{display:flex;flex-wrap:wrap;gap:4px;padding:7px}
+.drawing-colors .drawing-swatch{width:29px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--swatch)}
+.drawing-swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+
+.tour-highlight{outline:2px solid var(--accent-strong);outline-offset:3px}
+.canvas-viewport.tour-highlight{outline-offset:-3px}
+.workspace-tour{position:fixed;z-index:90;right:12px;bottom:12px;width:min(370px,calc(100% - 24px));padding:14px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.workspace-tour.tour-panel-top{top:12px;bottom:auto}
+.workspace-tour-heading,.workspace-tour-actions{display:flex;align-items:center;gap:8px}
+.workspace-tour-heading{justify-content:space-between}
+.workspace-tour-heading span{color:var(--muted);font-size:11px}
+.workspace-tour p{font-size:13px;line-height:1.5;margin:10px 0}
+.workspace-tour-actions{flex-wrap:wrap;justify-content:flex-end}
+.workspace-tour-actions button{min-height:44px}
+.workspace-tour-actions [data-tour-close]{margin-right:auto}

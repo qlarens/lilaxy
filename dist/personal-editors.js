@@ -1,3 +1,4 @@
+import { timeField } from './time-field.js';
 import { esc } from './model.js';
 import { openDialog } from './dialogs.js';
 import { eventColors, validEvent } from './personal-model.js';
@@ -20,7 +21,7 @@ export function editEntry(kind, item, date, t, editor) {
   }, item ? 'delete' : '');
 }
 
-export function editEvent(event, date, t, editor, range = {}) {
+export function editEvent(event, date, t, editor, range = {}, lang) {
   const colors = ['Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Gray'];
   const field = (label, input) => `<label>${t(label)}<span class="life-event-control">${input}</span></label>`;
   const body = `<label>${t('title')}<input name="title" value="${esc(event?.title)}" maxlength="200" required autofocus></label>
@@ -29,8 +30,8 @@ export function editEvent(event, date, t, editor, range = {}) {
     ${field('startDate', dateField('date', event?.date ?? date))}
     ${field('endDate', dateField('endDate', event?.endDate ?? range.endDate ?? date))}</div>
     <div class="life-field-pair life-event-fields" data-event-times>
-    ${field('start', `<input type="time" name="start" value="${event?.start || range.start || '09:00'}" required>`)}
-    ${field('end', `<input type="time" name="end" value="${event?.end || range.end || '10:00'}" required>`)}</div>
+    ${field('start', timeField('start',event?.start || range.start || '09:00',t,lang))}
+    ${field('end', timeField('end',event?.end || range.end || '10:00',t,lang))}</div>
     <fieldset class="board-picker"><legend>${t('eventColor')}</legend><div class="board-color-choices">
     ${eventColors.map((color, i) => `<label class="board-choice-label" title="${t('boardColor' + colors[i])}">
       <input type="radio" name="color" value="${color}" ${color === (event?.color ?? eventColors[0]) ? 'checked' : ''} aria-label="${t('boardColor' + colors[i])}">
@@ -42,23 +43,27 @@ export function editEvent(event, date, t, editor, range = {}) {
       endDate: data.get('endDate'), start: data.get('start') ?? '', end: data.get('end') ?? '', allDay, color: data.get('color') };
     if (validEvent(entry)) return entry;
     const field = !entry.title ? 'title' : entry.endDate < entry.date || allDay ? 'endDate' : 'end';
-    form.elements[field].setCustomValidity(t(field === 'title' ? 'requiredText' : 'badEventTime'));
-    form.elements[field].reportValidity();
+    const input=form.elements[field];
+    const control=input.closest('[data-time-field]')?.querySelector('[data-time-hour]')||input;
+    control.setCustomValidity(t(field === 'title' ? 'requiredText' : 'badEventTime'));
+    control.reportValidity();
   }, event ? 'delete' : '');
   const { date: start, endDate: end, allDay } = form.elements;
   const timeFields = form.querySelector('[data-event-times]');
+  const endHour=form.elements.end.closest('[data-time-field]').querySelector('[data-time-hour]');
+  const clearTimeError=()=>endHour.setCustomValidity('');
   const update = () => {
     timeFields.hidden = allDay.checked;
-    timeFields.querySelectorAll('input').forEach(input => { input.disabled = allDay.checked; });
+    timeFields.querySelectorAll('input,select').forEach(input => { input.disabled = allDay.checked; });
     end.min = start.value || '0001-01-01';
     if (end.value < start.value) end.value = start.value;
-    form.elements.end.setCustomValidity('');
+    clearTimeError();
     end.setCustomValidity('');
   };
   start.addEventListener('input', update);
   allDay.addEventListener('change', update);
-  form.elements.start.addEventListener('input', () => form.elements.end.setCustomValidity(''));
-  end.addEventListener('input', () => form.elements.end.setCustomValidity(''));
+  timeFields.addEventListener('input',clearTimeError);
+  end.addEventListener('input',clearTimeError);
   update();
 }
 

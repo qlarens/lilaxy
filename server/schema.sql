@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   INDEX sessions_expiry (expires_at),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS session_devices (
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  device_id CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  agent VARCHAR(300) NOT NULL DEFAULT '',
+  created_at DATETIME(6) NOT NULL,
+  FOREIGN KEY (token_hash) REFERENCES sessions(token_hash) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS workspaces (
   user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   state JSON NOT NULL,

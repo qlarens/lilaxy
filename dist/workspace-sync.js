@@ -106,7 +106,7 @@ export function workspaceSync({api, remote, pending, state, key, normalize, onSt
     setInterval(() => refresh(), 5000);
     addEventListener('online', () => {flush(); refresh();});
     addEventListener('beforeunload', event => {
-      if (queued || request) {event.preventDefault();event.returnValue='';}
+      if ((queued || request) && blocked!=='expired') {event.preventDefault();event.returnValue='';}
     });
     if (!remote.state && !pending) save(state);
     else if (pending && !blocked) timer = setTimeout(flush,500);
@@ -117,5 +117,6 @@ export function workspaceSync({api, remote, pending, state, key, normalize, onSt
     clearTimeout(timer);
     store();
   }
-  return {save, start, refresh, prepare, discard, queued:()=>queued, shared:id=>Object.hasOwn(shared,id)?shared[id]:null};
+  function endSession(){blocked='expired';clearTimeout(timer);}
+  return {save, start, refresh, prepare, discard, endSession, queued:()=>queued, shared:id=>Object.hasOwn(shared,id)?shared[id]:null};
 }
