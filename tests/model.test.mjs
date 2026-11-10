@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seed,validateState,loadState,progress,reconcileTasks,safeUrl,esc,createNode } from '../dist/model.js';
-import { strokeArt,strokePath } from '../dist/canvas-tools.js';
+import { drawingColor,smoothStroke,strokeArt,strokePath } from '../dist/canvas-tools.js';
+import { eraseStrokeParts,joinStrokeParts,strokeParts } from '../dist/canvas-eraser.js';
 import { languages } from '../dist/i18n.js';
 test('workspace survives an export/import round trip',()=>{const state=seed();assert.equal(validateState(state),true);const restored=loadState({getItem:()=>JSON.stringify(state)});assert.deepEqual(restored.state,state);assert.equal(restored.error,undefined);});
 test('corrupt storage returns a usable workspace and reports failure',()=>{const result=loadState({getItem:()=>'{broken'});assert.equal(result.error,true);assert.equal(validateState(result.state),true);assert.equal(loadState({getItem:()=>{throw Error('denied');}}).error,true);});
@@ -48,4 +49,36 @@ test('smoothed ink retains endpoints and legacy brushes retain default widths',(
   assert.equal(strokePath(points),'M0,0 Q4,8 7,6 Q10,4 11,2 L12,0');
   assert.match(strokeArt(points,'teal','marker'),/stroke-width="5"/);
   assert.match(strokeArt(points,'teal','highlighter',37),/stroke-width="37"/);
+});
+
+test('canvas eraser clips the swept area and preserves separate pieces on subsequent passes',()=>{
+  const original=[[[0,0],[100,0]]];
+  const split=eraseStrokeParts(original,[50,-30],[50,30],10);
+  assert.deepEqual(split,[[[0,0],[40,0]],[[60,0],[100,0]]]);
+  assert.equal(eraseStrokeParts(split,[50,0],[50,0],5),null);
+  const trimmed=eraseStrokeParts(split,[0,0],[0,0],10);
+  assert.deepEqual(trimmed,[[[10,0],[40,0]],[[60,0],[100,0]]]);
+  assert.deepEqual(eraseStrokeParts(trimmed,[0,0],[100,0],10),[]);
+  const shape=joinStrokeParts(trimmed);
+  assert.deepEqual(shape.breaks,[2]);
+  assert.equal(strokePath(shape.points,shape.breaks),'M10,0 L40,0 M60,0 L100,0');
+
+  const state=seed(),stroke={...createNode('stroke','Marker'),width:100,height:10,ink:'rose',brush:'marker',...shape};
+  state.projects[0].nodes.push(stroke);
+  assert.deepEqual(loadState({getItem:()=>JSON.stringify(state)}).state,state);
+  for(const breaks of [[1],[2,3],[3],[2.5]]){
+    stroke.breaks=breaks;
+    assert.equal(validateState(state),false);
+  }
+});
+
+test('final smoothing reduces small deviations and only the highlighter has flat ends',()=>{
+  const points=[[0,0],[8,2],[16,0]];
+  const smooth=smoothStroke(points,1);
+  assert.deepEqual(smooth,[points[0],[8,1.12],points[2]]);
+  const [flattened]=strokeParts(points);
+  assert.deepEqual([flattened[0],flattened.at(-1)],[points[0],points[2]]);
+  assert.equal(drawingColor('rose'),'#fcecf1');
+  assert.match(strokeArt(points,'rose','marker'),/stroke-linecap="round"/);
+  assert.match(strokeArt(points,'rose','highlighter'),/stroke-linecap="butt"/);
 });

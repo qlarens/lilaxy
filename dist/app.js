@@ -18,8 +18,10 @@ import { uid,esc,safeUrl,validateState,createNode,reconcileTasks,normalizeBoards
 import { icon } from './icons.js';
 import { shell,canvasView,nodeCard,empty,notesView,boardView,overviewView,button,columnOptions,boardMark } from './views.js';
 import { mountCanvas } from './canvas.js';
-import { canvasColors,drawingColor,drawingTools,inkTools,edgeStyles,brushWidths,validBrushWidth } from './canvas-tools.js';
+import { canvasColors,canvasColor,drawingColor,drawingTools,inkTools,edgeStyles,brushWidths,validBrushWidth } from './canvas-tools.js';
 import { stickerIds,stickerArt } from './canvas-stickers.js';
+import { textPalette } from './color-palette.js';
+import { mountTextColorMenu } from './text-color-menu.js';
 import { openDialog,nodeFields,projectFields,boardFields } from './dialogs.js';
 
 const account=await openAccount();
@@ -237,10 +239,9 @@ function offerTutorial(){
  else offer();
 }
 function editCanvasText(current){
-  const colors=(name,label)=>`<label>${t(label)}<select name="${name}"><option value="">${t('canvasDefaultColor')}</option>
-    ${canvasColors.map(key=>`<option value="${key}" ${current?.[name]===key?'selected':''}>${t('palette'+key)}</option>`).join('')}</select></label>`;
+  const colors={ink:current?.ink||'',fill:current?.fill||''};
   openDialog({title:t('canvasText'),t,body:`<label>${t('content')}<textarea name="body" rows="5" maxlength="4000" required autofocus>${esc(current?.body||'')}</textarea></label>
-    <div class="task-dates">${colors('ink','mdTextColor')}${colors('fill','mdHighlightColor')}</div>`,onSubmit:form=>{
+    <button type="button" class="secondary-button canvas-text-colors">${icon('text')}${t('canvasTextColors')}</button>`,onSubmit:form=>{
     if(project().canvasLocked)return;
     const body=form.get('body').trim();
     if(!body){
@@ -253,12 +254,32 @@ function editCanvasText(current){
     const title=body.split('\n')[0].slice(0,200);
     closeDialog();
     mutate(()=>{
-      Object.assign(item,{body,title,ink:form.get('ink'),fill:form.get('fill')});
+      Object.assign(item,{body,title,...colors});
       if(!current)project().nodes.push(item);
       ui.selected=item.id;
     });
     if(!current)canvasApi.focus?.(item.id);
   }});
+  const root=dialog(), input=root.querySelector('[name="body"]'), trigger=root.querySelector('.canvas-text-colors');
+  const fieldFor=mark=>mark==='textColor'?'ink':'fill';
+  function previewColors(){
+    input.style.color=canvasColor(colors.ink);
+    input.style.backgroundColor=canvasColor(colors.fill,'textHighlight');
+  }
+  previewColors();
+  const palette=mountTextColorMenu(root,t,{
+    trigger,label:t('canvasTextColors'),closeOnPick:false,
+    readColor(mark){const field=fieldFor(mark);return textPalette.find(entry=>entry.key===colors[field])?.[field];},
+    onPick(mark,color,key){colors[fieldFor(mark)]=key||'';previewColors();}
+  });
+  trigger.addEventListener('click',()=>{
+    if(palette.isOpen){palette.close();return;}
+    palette.open(()=>{
+      const {left,width,top,bottom}=trigger.getBoundingClientRect();
+      return {x:left+width/2,top,bottom};
+    });
+  });
+  root.addEventListener('close',palette.destroy,{once:true});
 }
 function drawingMenu(anchor){
   if(ui.view!=='canvas'||project().canvasLocked)return;
@@ -291,17 +312,29 @@ function saveStroke({points,color,tool,width:strokeWidth}){
   const index=p.nodes.push(item)-1;
   finishInkChange(p,[{node:item,index}],[],false);
 }
-function eraseStrokes(ids){
+function eraseStrokes(shapes){
   const p=project();
   if(p.canvasLocked)return;
-  const selected=new Set(ids);
-  const removed=p.nodes.flatMap((node,index)=>selected.has(node.id)&&node.type==='stroke'&&!node.canvasPinned?[{node,index}]:[]);
-  if(!removed.length)return;
+  const removed=[],changed=[],replacements=[];
+  p.nodes.forEach((node,index)=>{
+    const shape=shapes.get(node.id);
+    if(!shape||node.type!=='stroke'||node.canvasPinned)return;
+    if(!shape.points.length)removed.push({node,index});
+    else {
+      changed.push({node,index});
+      const points=shape.points.map(point=>point.map((value,axis)=>
+        Math.min(axis?node.height:node.width,Math.max(0,Math.round(value*1000)/1000))));
+      const replacement={...node,points,breaks:shape.breaks};
+      p.nodes[index]=replacement;
+      replacements.push({node:replacement,index:index-removed.length});
+    }
+  });
+  if(!removed.length&&!changed.length)return;
   const removedIds=new Set(removed.map(item=>item.node.id));
   const edges=p.edges.filter(edge=>removedIds.has(edge.from)||removedIds.has(edge.to));
-  remember({projectId:p.id,added:[],removed,edges});
+  remember({projectId:p.id,added:[],removed,changed,edges});
   removeInk(p,removedIds);
-  finishInkChange(p,[],[...removedIds],!!edges.length);
+  finishInkChange(p,replacements,[...removedIds],!!edges.length);
 }
 function removeInk(p,ids){
   p.nodes=p.nodes.filter(node=>!ids.has(node.id));
@@ -433,7 +466,7 @@ function quickTask(columnId,id,nodeId){
 }
 function popover(content,anchor){const el=document.querySelector('#popover');const r=anchor?.getBoundingClientRect()||{right:innerWidth-30,bottom:100};el.innerHTML=`<div class="popover-menu">${content}</div>`;const menu=el.firstElementChild;menu.style.top=`${Math.min(r.bottom+8,innerHeight-360)}px`;menu.style.left=`${Math.max(12,Math.min(r.right-260,innerWidth-280))}px`;if(['theme-menu','language-menu'].includes(anchor?.dataset.action)){menu.dataset.sidebarPreference=anchor.dataset.action;menu.setAttribute('role','group');menu.setAttribute('aria-label',t(anchor.dataset.action==='theme-menu'?'theme':'language'));menu.querySelector('button')?.focus();}}
 const menuItem=(action,ic,label,sub='',extra='')=>`<button data-action="${action}" ${extra}>${icon(ic)}<span><strong>${esc(label)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
-function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</div>${[['note','note','note'],['tasks','check','taskList'],['links','link','linkList'],['tags','tag','tagList'],['chart','chart','chart'],['text','note','canvasText']].map(([type,ic,label])=>menuItem(`new-${type}`,ic,t(label))).join('')}`,anchor);}
+function addMenu(anchor){popover(`<div class="menu-caption">${t('shortcuts')}</div>${[['note','note','note'],['tasks','check','taskList'],['links','link','linkList'],['tags','tag','tagList'],['chart','chart','chart'],['text','text','canvasText']].map(([type,ic,label])=>menuItem(`new-${type}`,ic,t(label))).join('')}`,anchor);}
 function settingsMenu(anchor){const projects=ui.mode==='projects';popover(`<div class="menu-caption">Lilaxy · ${t('settings')}</div>${projects?`${menuItem('edit-project','folder',t('projectSettings'),'',`data-id="${esc(project().id)}"`)}<div class="menu-divider"></div>`:''}${menuItem('export','download',t('export'),t('personalBackupHint'))}${menuItem('import','upload',t('import'),t('importHint'))}${projects?`<div class="menu-divider"></div>${menuItem('help','help',t('help'),t('helpHint'))}`:''}`,anchor);}
 function backupState(){
  const projects=state.projects.filter(project=>account.shared(project.id)?.owner!==false);
@@ -454,8 +487,10 @@ function undo(){
  const edgesChanged=entry.edges.length>0||p.edges.some(edge=>entry.added.includes(edge.from)||entry.added.includes(edge.to));
  removeInk(p,new Set(entry.added));
  for(const {node,index} of entry.removed)p.nodes.splice(index,0,node);
+ const changed=entry.changed||[];
+ for(const {node,index} of changed)p.nodes[index]=node;
  p.edges.push(...entry.edges);
- finishInkChange(p,entry.removed,entry.added,edgesChanged);
+ finishInkChange(p,[...entry.removed,...changed].sort((a,b)=>a.index-b.index),entry.added,edgesChanged);
 }
 function setTaskStatus(nodeId,id,status){const item=node(nodeId)?.items.find(i=>i.id===id);if(!item)return;const boardId=project().columns.find(c=>c.id===item.columnId)?.boardId||project().activeBoard;mutate(()=>moveTask(project(),nodeId,id,statusColumn(project(),status,state.lang,boardId).id));}
 function setTaskColumn(nodeId,id,columnId,before=null){mutate(()=>moveTask(project(),nodeId,id,columnId,before));}
@@ -617,6 +652,7 @@ document.addEventListener('click',e=>{
       const viewport=document.querySelector('#canvas-viewport');
       viewport.classList.remove('connecting');
       viewport.classList.add('canvas-drawing');
+      viewport.classList.toggle('canvas-erasing',ui.tool==='eraser');
       viewport.querySelector('.canvas-instruction span').textContent=t(ui.tool==='eraser'?'canvasEraseHint':'canvasDrawHint');
       viewport.querySelectorAll('[data-action="tool-select"],[data-action="tool-connect"]').forEach(button=>button.setAttribute('aria-pressed','false'));
       const toolButton=viewport.querySelector('[data-action="drawing-menu"]');

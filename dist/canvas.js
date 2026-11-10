@@ -1,4 +1,5 @@
-import { drawingTools,strokeArt,strokePath } from './canvas-tools.js';
+import { brushWidths,drawingTools,inkTools,maxStrokePoints,maxClippedStrokePoints,smoothStroke,strokeArt,strokePath } from './canvas-tools.js';
+import { eraseStrokeParts,joinStrokeParts,strokeParts } from './canvas-eraser.js';
 import { esc } from './model.js';
 export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemoveEdge,onStroke,onErase,renderStroke,renderEmpty}) {
   const viewport=document.querySelector('#canvas-viewport'),world=document.querySelector('#canvas-world'),svg=document.querySelector('#connections');
@@ -56,20 +57,41 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     const points=gesture.points;
     const count=points.length;
     for(const sample of [...samples,event]){
-      if(points.length>=1500)break;
+      if(points.length>=maxStrokePoints)break;
       const point=worldPoint(sample),previous=points.at(-1);
       if(Math.hypot(point[0]-previous[0],point[1]-previous[1])>=.5)points.push(point);
     }
     return points.length!==count;
   }
-  function eraseAt(x,y){
-    const stroke=document.elementFromPoint(x,y)?.closest('.type-stroke');
-    if(!stroke||!nodes.contains(stroke)||stroke.classList.contains('canvas-pinned'))return;
-    gesture.removed.add(stroke);
-    stroke.classList.add('ink-erasing');
+  function eraseTo(point){
+    const radius=14/ui.camera.zoom;
+    const from=gesture.last||point;
+    if(gesture.last&&from[0]===point[0]&&from[1]===point[1])return;
+    const left=Math.min(from[0],point[0]),right=Math.max(from[0],point[0]);
+    const top=Math.min(from[1],point[1]),bottom=Math.max(from[1],point[1]);
+    for(const stroke of gesture.strokes){
+      const {node,paths}=stroke,{x,y,width,height}=node;
+      const reach=radius+(node.strokeWidth??brushWidths[node.brush].initial)/2;
+      if(right+reach<x||left-reach>x+width||bottom+reach<y||top-reach>y+height)continue;
+      stroke.parts??=strokeParts(node.points,node.breaks);
+      if(!stroke.parts.length)continue;
+      const parts=eraseStrokeParts(stroke.parts,[from[0]-x,from[1]-y],[point[0]-x,point[1]-y],reach);
+      if(!parts)continue;
+      const shape=joinStrokeParts(parts);
+      if(shape.points.length>maxClippedStrokePoints)continue;
+      stroke.parts=parts;stroke.shape=shape;
+      const path=strokePath(shape.points,shape.breaks);
+      for(const element of paths)element.setAttribute('d',path);
+    }
+    gesture.last=point;
   }
   function restoreErase(){
-    if(gesture?.type==='erase')for(const stroke of gesture.removed)stroke.classList.remove('ink-erasing');
+    if(gesture?.type!=='erase')return;
+    for(const {node,paths,shape} of gesture.strokes){
+      if(!shape)continue;
+      const path=strokePath(node.points,node.breaks);
+      for(const element of paths)element.setAttribute('d',path);
+    }
   }
   function updateInk(added,removed,edgesChanged){
     const cards=new Map(elements().map(card=>[card.dataset.id,card]));
@@ -81,8 +103,12 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
       const template=document.createElement('template');
       template.innerHTML=renderStroke(node);
       const card=template.content.firstElementChild;
-      const next=project.nodes.slice(index+1).find(item=>cards.has(item.id));
-      nodes.insertBefore(card,next?cards.get(next.id):null);
+      const current=cards.get(node.id);
+      if(current)current.replaceWith(card);
+      else{
+        const next=project.nodes.slice(index+1).find(item=>cards.has(item.id));
+        nodes.insertBefore(card,next?cards.get(next.id):null);
+      }
       cards.set(node.id,card);
     }
     const empty=viewport.querySelector('.empty-state');
@@ -98,6 +124,7 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
   function updateCamera(){
     const c=ui.camera;world.style.transform=`translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
     viewport.style.backgroundSize=`${24*c.zoom}px ${24*c.zoom}px`;viewport.style.backgroundPosition=`${c.x}px ${c.y}px`;
+    viewport.style.setProperty('--ink-hit-pad',`${24/c.zoom}px`);
     document.querySelector('.zoom-value').textContent=`${Math.round(c.zoom*100)}%`;drawMinimap();positionEdgeTools();
   }
   function zoom(delta){
@@ -134,8 +161,13 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     }
     if(e.button!==0 || e.target.closest('button,input,a,select'))return;
     if(!project.canvasLocked&&ui.tool==='eraser'){
-      gesture={type:'erase',id:e.pointerId,x:e.clientX,y:e.clientY,removed:new Set()};
-      eraseAt(e.clientX,e.clientY);
+      const cards=new Map(elements().map(card=>[card.dataset.id,card]));
+      const strokes=project.nodes.filter(node=>node.type==='stroke'&&!node.canvasPinned).map(node=>({
+        node,paths:cards.get(node.id)?.querySelectorAll('.ink-hit,.ink-line')||[]
+      }));
+      const point=worldPoint(e);
+      gesture={type:'erase',id:e.pointerId,last:null,strokes};
+      eraseTo(point);
       viewport.setPointerCapture(e.pointerId);
       return;
     }
@@ -170,10 +202,8 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     }
     if(gesture?.id!==e.pointerId)return;
     if(gesture.type==='erase'){
-      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
-      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));
-      for(let i=1;i<=steps;i++)eraseAt(gesture.x+dx*i/steps,gesture.y+dy*i/steps);
-      gesture.x=e.clientX;gesture.y=e.clientY;
+      const samples=e.getCoalescedEvents?.()||[];
+      for(const sample of [...samples,e])eraseTo(worldPoint(sample));
       return;
     }
     if(gesture.type==='ink'){
@@ -193,15 +223,21 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     }
     if(gesture?.id!==e.pointerId)return;
     if(gesture.type==='erase'){
-      const ids=[...gesture.removed].map(stroke=>stroke.dataset.id);
-      restoreErase();gesture=null;skipClick=true;
-      if(e.type==='pointerup'&&ids.length)onErase(ids);
+      const commit=e.type==='pointerup';
+      if(commit)eraseTo(worldPoint(e));
+      const changes=new Map(gesture.strokes.filter(stroke=>stroke.shape).map(({node,shape})=>[node.id,shape]));
+      if(!commit)restoreErase();
+      gesture=null;skipClick=true;
+      if(commit&&changes.size)onErase(changes);
       return;
     }
     if(gesture.type==='ink'){
       if(e.type==='pointerup')sampleInk(e);
       const stroke=gesture;gesture=null;ink.replaceChildren();skipClick=true;
-      if(e.type==='pointerup'&&stroke.points.length>1)onStroke(stroke);
+      if(e.type==='pointerup'&&stroke.points.length>1){
+        stroke.points=smoothStroke(stroke.points,ui.camera.zoom);
+        onStroke(stroke);
+      }
       return;
     }
     skipClick=gesture.type==='node'||gesture.moved;
@@ -222,7 +258,7 @@ export function mountCanvas({project,ui,onSave,onSelect,onEdit,onConnect,onRemov
     const card=e.target.closest('.canvas-card');if(card&&!project.canvasLocked&&ui.tool==='connect')onConnect(card.dataset.id);
     else if(!card&&!e.target.closest('.edge-hit'))onSelect(null);
   },true);
-  viewport.addEventListener('dblclick',e=>{if(project.canvasLocked)return;const card=e.target.closest('.canvas-card');if(card&&!e.target.closest('input,a,button'))onEdit(card.dataset.id);const edge=e.target.closest('.edge');if(edge)onRemoveEdge(edge.dataset.edge);});
+  viewport.addEventListener('dblclick',e=>{if(project.canvasLocked||inkTools.includes(ui.tool))return;const card=e.target.closest('.canvas-card');if(card&&!e.target.closest('input,a,button'))onEdit(card.dataset.id);const edge=e.target.closest('.edge');if(edge)onRemoveEdge(edge.dataset.edge);});
   viewport.addEventListener('keydown',e=>{if(project.canvasLocked)return;const edge=e.target.closest('.edge');if(edge&&['Enter',' '].includes(e.key)){e.preventDefault();chooseEdge(edge.dataset.edge);edgeTools.querySelector('select').focus({preventScroll:true});return;}if(edge&&['Delete','Backspace'].includes(e.key)){e.preventDefault();e.stopPropagation();onRemoveEdge(edge.dataset.edge);}if(e.key==='Enter'&&e.target.classList.contains('canvas-card')){e.preventDefault();ui.tool==='connect'?onConnect(e.target.dataset.id):onEdit(e.target.dataset.id);}});
   viewport.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(-e.deltaY*.002);else{ui.camera.x-=e.deltaX;ui.camera.y-=e.deltaY;updateCamera();}},{passive:false});
   observer=new ResizeObserver(()=>{drawEdges();updateCamera();});observer.observe(viewport);elements().filter(e=>!e.classList.contains('type-stroke')).forEach(e=>observer.observe(e));

@@ -1,5 +1,5 @@
 import { normalizeReleases,validateProjectReleases } from './releases.js';
-import { canvasColors,drawingTools,edgeStyles,validBrushWidth } from './canvas-tools.js';
+import { canvasColors,drawingTools,edgeStyles,validBrushWidth,maxStrokePoints,maxClippedStrokePoints } from './canvas-tools.js';
 import { stickerIds } from './canvas-stickers.js';
 import { validatePersonal } from './personal-model.js';
 export const uid = () => globalThis.crypto?.randomUUID?.() || `d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -199,8 +199,10 @@ export function validateState(s) {
       if(n.type==='text'&&(!string(n.body,4000)||![undefined,'',...canvasColors].includes(n.ink)||![undefined,'',...canvasColors].includes(n.fill)))return false;
       if(n.type==='stroke'&&(!canvasColors.includes(n.ink)||!drawingTools.includes(n.brush)||
         n.strokeWidth!==undefined&&!validBrushWidth(n.brush,n.strokeWidth)||!Number.isFinite(n.height)||n.height<1||n.height>20000||
-        !Array.isArray(n.points)||n.points.length<2||n.points.length>1500||!n.points.every(point=>Array.isArray(point)&&point.length===2&&
+        !Array.isArray(n.points)||n.points.length<2||n.points.length>(n.breaks===undefined?maxStrokePoints:maxClippedStrokePoints)||!n.points.every(point=>Array.isArray(point)&&point.length===2&&
           point.every((coordinate,index)=>Number.isFinite(coordinate)&&coordinate>=0&&coordinate<=(index?n.height:n.width)))))return false;
+      if(n.type==='stroke'&&n.breaks!==undefined&&(!Array.isArray(n.breaks)||!n.breaks.every((index,i)=>
+        Number.isInteger(index)&&index>=(i?n.breaks[i-1]:0)+2&&index<=n.points.length-2)))return false;
       ids.add(n.id);
       if(['note','project'].includes(n.type) && !string(n.body)) return false;
       if(n.type==='tasks' && (!Array.isArray(n.items) || n.items.length>1000 || new Set(n.items.map(i=>i.id)).size!==n.items.length || !n.items.every(i=>i && string(i.id,100) && string(i.text,1000) && ['todo','doing','done'].includes(i.status)))) return false;

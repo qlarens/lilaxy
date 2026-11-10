@@ -432,6 +432,8 @@ dialog:has(.md-field){width:680px}
 .md-plain .md-toolbar{display:none}
 .md-color-menu{position:fixed;z-index:10;width:276px;max-width:calc(100vw - 16px);padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 30px #0002}
 .md-color-menu[hidden]{display:none}
+.canvas-text-colors{align-self:flex-start}
+@media (max-width:460px){.canvas-toolbar>[data-action=new-text]{display:none}}
 dialog.md-palette-used{animation:none}
 .md-palette-section+ .md-palette-section{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
 .md-palette-section>span{display:block;color:var(--muted);font-size:10px;margin-bottom:8px}
@@ -476,8 +478,8 @@ dialog.md-palette-used{animation:none}
 .canvas-card.type-stroke,.type-stroke .card-drag{pointer-events:none}
 .type-stroke .card-drag{margin:0;padding:0;min-height:0;display:block}
 .type-stroke svg{display:block;width:100%;height:auto;overflow:visible}
-.type-stroke .card-drag path{pointer-events:stroke;cursor:grab}
-.canvas-locked .type-stroke .card-drag path,.canvas-pinned.type-stroke .card-drag path{cursor:default}
+.type-stroke .ink-hit{pointer-events:stroke;stroke-width:calc(var(--ink-width) + var(--ink-hit-pad, 24px));cursor:grab}
+.canvas-locked .type-stroke .ink-hit,.canvas-pinned.type-stroke .ink-hit{cursor:default}
 .type-stroke .canvas-sticker-actions{pointer-events:none}
 .type-stroke:is(:hover,:focus-within,.selected,.canvas-pinned) .canvas-sticker-actions{pointer-events:auto}
 .drawing-colors{display:flex;flex-wrap:wrap;gap:4px;padding:7px}
@@ -497,8 +499,8 @@ dialog.md-palette-used{animation:none}
 .workspace-tour-actions [data-tour-close]{margin-right:auto}
 
 .canvas-card.type-stroke{animation:none}
-.type-stroke.ink-erasing{visibility:hidden}
-.canvas-drawing .type-stroke .card-drag path{cursor:crosshair}
+.canvas-drawing .type-stroke .ink-hit{cursor:crosshair}
+.canvas-erasing,.canvas-erasing .canvas-card,.canvas-erasing .card-drag,.canvas-erasing .type-stroke .ink-hit{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='white' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23322e42' stroke-dasharray='3 2'/%3E%3C/svg%3E") 16 16,crosshair}
 
 .drawing-menu{animation:none;max-width:calc(100vw - 24px)}
 .drawing-width{display:grid;padding:8px 7px;border-top:1px solid var(--border);grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;font-size:11px;color:var(--muted)}
