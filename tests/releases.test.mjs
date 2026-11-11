@@ -142,6 +142,38 @@ test('version totals live in the versions page and count the whole project even 
   assert.ok(versionsView(p,ui,t).includes('Всего версий: <strong>2</strong>'));
   assert.ok(!cardBody(p.nodes.find(n=>n.type==='project'),p,t).includes('Всего версий'));
 });
+test('version board selection combines with search in both layouts and tolerates a removed board',()=>{
+  const {p,board}=fixture();
+  const other={...board,id:'other',name:'<Доска 2>'},empty={...board,id:'empty',name:'Пустая доска'};
+  p.boards.push(other,empty);
+  const first=createRelease(p,{name:'v1.0',scopeBoardId:board.id});
+  const second=createRelease(p,{name:'v2.0',goal:'Обновление',scopeBoardId:other.id});
+  const shared=createRelease(p,{name:'v3.0'});
+  const before=JSON.stringify(p);
+  const ids=html=>[...html.matchAll(/data-release-id="([^"]+)"/g)].map(match=>match[1]);
+  for(const releaseLayout of ['grid','list']){
+    const ui={releaseId:'',search:'',releaseLayout,releaseBoardFilter:''};
+    assert.deepEqual(ids(versionsView(p,ui,t)),[first.id,second.id,shared.id]);
+    ui.releaseBoardFilter=other.id;
+    let html=versionsView(p,ui,t);
+    assert.deepEqual(ids(html),[second.id]);
+    assert.ok(html.includes('value="other" selected>&lt;Доска 2&gt;'));
+    assert.ok(!html.includes('<Доска 2>'));
+    assert.ok(html.includes('Всего версий: <strong>3</strong>'));
+    ui.search='ОБНОВЛЕНИЕ';
+    assert.deepEqual(ids(versionsView(p,ui,t)),[second.id]);
+    ui.search='v1.0';
+    html=versionsView(p,ui,t);
+    assert.deepEqual(ids(html),[]);
+    assert.ok(html.includes(t('noResults')));
+    assert.ok(html.includes(t('versionsFilterEmptyHint')));
+    ui.search='';ui.releaseBoardFilter=empty.id;
+    assert.deepEqual(ids(versionsView(p,ui,t)),[]);
+    ui.releaseBoardFilter='deleted-board';
+    assert.deepEqual(ids(versionsView(p,ui,t)),[first.id,second.id,shared.id]);
+  }
+  assert.equal(JSON.stringify(p),before);
+});
 test('deleting a version unlinks columns and tasks without deleting content, and note deletion removes only the stale link',()=>{
   const {state,p,n}=fixture();importColumnReleases(p,previewColumnReleases(p).map(g=>g.key));const version=p.releases[0];version.noteIds=['idea'];
   p.nodes=p.nodes.filter(n=>n.id!=='idea');p.edges=p.edges.filter(e=>e.from!=='idea'&&e.to!=='idea');normalizeBoards(state);assert.deepEqual(version.noteIds,[]);

@@ -155,3 +155,7 @@ Object.assign(en,{canvas_eraser:'Eraser',canvasEraseHint:'Drag over the part of 
 ru.canvasThickness='Толщина';
 uk.canvasThickness='Товщина';
 en.canvasThickness='Width';
+
+Object.assign(ru,{versionsFilterEmptyHint:'Измените поиск или выберите другую доску.'});
+Object.assign(uk,{versionsFilterEmptyHint:'Змініть пошук або виберіть іншу дошку.'});
+Object.assign(en,{versionsFilterEmptyHint:'Change your search or select another board.'});
