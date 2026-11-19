@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer,get } from 'node:http';
 import { createHomeRedirect } from '../server/sessions.mjs';
-import { createApi,passwordHash,verifyPassword } from '../server/api.mjs';
+import { createApi,clientKey,passwordHash,verifyPassword } from '../server/api.mjs';
 import { seed,validateState,normalizeBoards } from '../dist/model.js';
 import { emptyPersonal } from '../dist/personal-model.js';
 
@@ -272,4 +272,29 @@ test('closing every session requires the trusted browser and password and preser
  assert.equal(first.has('__Secure-lilaxy_session_'+user.id),false);
  assert.equal((await call(second,'auth/status',{id:user.id})).status,401);
  assert.equal((await call(first,'auth/status',{id:otherAccount.id})).status,200);
+});
+
+test('rate limits group IPv6 by /64 and trust X-Real-IP only from the loopback proxy',()=>{
+ const key=(remoteAddress,real)=>clientKey({socket:{remoteAddress},headers:real?{'x-real-ip':real}:{}});
+ assert.equal(key('203.0.113.9','198.51.100.1'),'203.0.113.9');
+ assert.equal(key('127.0.0.1','198.51.100.1'),'198.51.100.1');
+ assert.equal(key('::ffff:127.0.0.1','2001:db8:1:2:aaaa::1'),'2001:db8:1:2::/64');
+ assert.equal(key('2001:db8:1:2:ffff:ffff:ffff:1'),key('2001:0db8:0001:0002::7'));
+ assert.notEqual(key('2001:db8:1:2::1'),key('2001:db8:1:3::1'));
+ assert.equal(key('::1'),'0:0:0:0::/64');
+});
+
+test('login is limited per email across addresses and queues concurrent hashing',async t=>{
+ const origin='http://localhost:4173',api=createApi({db:memoryDatabase(),origin,secure:false});
+ const server=createServer((req,res)=>api(req,res,req.url));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/auth/';
+ const post=(path,email,ip)=>fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,'X-Real-IP':ip},
+  body:JSON.stringify({email,password:'correct-password-123'})}).then(async response=>(await response.json(),response.status));
+ assert.equal(await post('register','victim@lilaxy.com','198.51.100.1'),200);
+ const statuses=await Promise.all(Array.from({length:12},(_,i)=>post('login','victim@lilaxy.com','2001:db8:'+i+'::1')));
+ assert.deepEqual(statuses,Array(12).fill(200));
+ for(let i=0;i<8;i++)await post('login','victim@lilaxy.com','203.0.113.'+i);
+ assert.equal(await post('login','victim@lilaxy.com','203.0.113.200'),429);
+ assert.equal(await post('login','other@lilaxy.com','203.0.113.201'),401);
 });

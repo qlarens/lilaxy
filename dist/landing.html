@@ -12,21 +12,7 @@
   <link rel="canonical" href="https://lilaxy.com/">
   <link rel="icon" type="image/svg+xml" sizes="any" href="/logo.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-  <script>
-    // Keep a mobile reload at the top while preserving anchors and history navigation.
-    if (!location.hash && matchMedia('(max-width: 760px)').matches &&
-        performance.getEntriesByType('navigation')[0]?.type === 'reload') {
-      const restoration = history.scrollRestoration;
-      history.scrollRestoration = 'manual';
-      addEventListener('pageshow', () => requestAnimationFrame(() => {
-        scrollTo(0, 0);
-        history.scrollRestoration = restoration;
-      }), {once:true});
-    }
-
-    const theme = document.cookie.match(/(?:^|;\s*)lilaxy_theme=!?(light|dark)(?:;|$)/)?.[1];
-    document.documentElement.dataset.theme=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-  </script>
+  <script src="/landing-boot.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/account.css">
   <link rel="stylesheet" href="/landing.css">

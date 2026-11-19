@@ -29,9 +29,29 @@ function readDisplayName(data){
   if(name.length>100)throw fail(400,'name_format');
   return name;
 }
-async function body(req){let size=0;const chunks=[];
-  for await(const chunk of req){size+=chunk.length;if(size>16*1024*1024)throw fail(413,'too_large');chunks.push(chunk);}
+async function body(req,limit=16*1024*1024){let size=0;const chunks=[];
+  for await(const chunk of req){size+=chunk.length;if(size>limit)throw fail(413,'too_large');chunks.push(chunk);}
   try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw fail(400,'invalid_json');}
+}
+// One IPv6 customer usually owns a whole /64, so count attempts per /64.
+export function clientKey(req){
+  const peer=req.socket.remoteAddress||'';
+  // nginx resolves the Cloudflare client address (realip module) and is the only loopback peer.
+  const ip=(['127.0.0.1','::1','::ffff:127.0.0.1'].includes(peer)&&req.headers['x-real-ip'])||peer;
+  if(!ip.includes(':')||ip.startsWith('::ffff:'))return ip.replace('::ffff:','');
+  const [head,tail='']=ip.split('%')[0].split('::'),left=head?head.split(':'):[],right=tail?tail.split(':'):[];
+  const groups=ip.includes('::')?[...left,...Array(Math.max(0,8-left.length-right.length)).fill('0'),...right]:left;
+  return groups.slice(0,4).map(part=>parseInt(part||'0',16).toString(16)).join(':')+'::/64';
+}
+// Address counters can be flooded and evicted; per-account counters grow only at hashing speed, so the cap is not reached within a window.
+function hit(map,key,max,window,cap){
+  const now=Date.now();let entry=map.get(key);
+  if(!entry||entry.until<now){
+    map.delete(key);
+    if(map.size>=cap){for(const[name,value]of map)if(value.until<now)map.delete(name);for(const name of map.keys()){if(map.size<cap)break;map.delete(name);}}
+    entry={count:0,until:now+window};map.set(key,entry);
+  }
+  if(++entry.count>max)throw Object.assign(fail(429,'rate_limit'),{retry:Math.ceil((entry.until-now)/1000)});
 }
 export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
   const allowedOrigins=new Set([origin,...origins]);
@@ -44,23 +64,27 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
       if(url.protocol!=='https:'||!(url.hostname===cookieDomain||url.hostname.endsWith('.'+cookieDomain)))throw Error('Session cookie domain must cover every application origin');
     }
   }
-  const cookieName=sessionCookieName(secure,cookieDomain),attempts=new Map();let activeAuth=0;
+  const cookieName=sessionCookieName(secure,cookieDomain),attempts=new Map(),addresses=new Map(),waiting=[];let activeAuth=0;
+  const window=15*60*1000,limit=(key,max,span=window)=>hit(attempts,key,max,span,100000);
+  // Password hashing is slow: run at most 4 at once and queue the rest instead of rejecting everyone.
+  async function authSlot(work){
+    if(activeAuth<4)activeAuth++;
+    else if(waiting.length<100)await new Promise(resolve=>waiting.push(resolve));
+    else throw fail(429,'rate_limit');
+    try{return await work();}finally{const next=waiting.shift();if(next)next();else activeAuth--;}
+  }
   const cookie=(token,age,name=cookieName)=>`${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}${cookieDomain?'; Domain='+cookieDomain:''}`;
   const sessionCookies=(token,age)=>cookieDomain?[cookie(token,age),'__Host-lilaxy_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure']:cookie(token,age);
   const accountCookie=id=>cookieName+'_'+id;
   const sessionAge=30*86400;
   async function verifySessionPassword(user,password){
-    const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
-    if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
-    if(entry.count>=30||activeAuth>=4)throw fail(429,'rate_limit');
-    entry.count++;attempts.set(key,entry);
+    limit('account:'+user.id,30);
     if(typeof password!=='string'||password.length>128)throw fail(400,'invalid_credentials');
-    activeAuth++;
-    try{
+    return authSlot(async()=>{
       const current=await db.userById(user.id);
       if(!current||!await verifyPassword(password,current.password_hash))throw fail(401,'invalid_credentials');
       return current.password_hash;
-    }finally{activeAuth--;}
+    });
   }
   return async(req,res,pathname)=>{
     const cookies=new Map((req.headers.cookie||'').split(';').map(part=>part.trim().split('=')).filter(part=>part.length===2));
@@ -83,18 +107,15 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
       }
       if(pathname==='/api/health'&&req.method==='GET'){await db.health();return send(200,{ok:true});}
       if(['/api/auth/login','/api/auth/register'].includes(pathname)&&req.method==='POST'){
-        const now=Date.now();for(const[key,value]of attempts)if(value.until<now)attempts.delete(key);
-        // nginx overwrites X-Real-IP, app binds loopback only. Never expose app port publicly.
-        const ip=req.headers['x-real-ip']||req.socket.remoteAddress;
-        const entry=attempts.get(ip)||{count:0,until:now+15*60*1000};
-        if(entry.count>=30||activeAuth>=4||attempts.size>10000){res.setHeader('Retry-After','900');throw fail(429,'rate_limit');}
-        entry.count++;attempts.set(ip,entry);
-        const data=await body(req),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',password=data?.password;
+        hit(addresses,'ip:'+clientKey(req),30,window,50000);
+        const data=await body(req,16*1024),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',password=data?.password;
         if(email.length>254||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<12||password.length>128)throw fail(400,'credentials_format');
-        activeAuth++;
-        try{
+        const register=pathname.endsWith('register');
+        return await authSlot(async()=>{
+          // Per-email limit stops password guessing spread over many addresses.
+          if(!register)limit('login:'+email,20);
           let user;
-          if(pathname.endsWith('register')){
+          if(register){
             try{user=await db.addUser(randomUUID(),email,await passwordHash(password));}
             catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'email_exists');throw error;}
           }else{
@@ -109,7 +130,7 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
           const removed=accountIds.length>=8&&!accountIds.includes(user.id)?[cookie('',0,accountCookie(accountIds.at(-1)))]:[];
           res.setHeader('Set-Cookie',[...base,cookie(token,sessionAge,accountCookie(user.id)),...legacy,...removed,cookie(device,31536000,deviceName)]);
           return send(200,{user:publicUser(user)});
-        }finally{activeAuth--;}
+        });
       }
       if(pathname==='/api/auth/accounts'&&req.method==='GET'){
         return send(200,{accounts:(await accounts()).map(({id,email,display_name,username,avatar})=>
@@ -170,23 +191,19 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
         return send(200,{user:publicUser({...user,username,avatar:data.avatar,display_name:displayName??user.display_name})});
       }
       if(pathname==='/api/auth/account'&&req.method==='PUT'){
-        const key='account:'+user.id,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+15*60*1000};
-        if(entry.until<now){entry.count=0;entry.until=now+15*60*1000;}
-        if(entry.count>=30||activeAuth>=4)throw fail(429,'rate_limit');
-        entry.count++;attempts.set(key,entry);
+        limit('account:'+user.id,30);
         const data=await body(req),email=typeof data?.email==='string'?data.email.trim().toLowerCase():'',password=data?.password||'';
         const displayName=readDisplayName(data);
         if(displayName==='')throw fail(400,'name_format');
         if(email.length>254||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password&&(password.length<12||password.length>128))throw fail(400,'credentials_format');
         if(typeof data.currentPassword!=='string'||data.currentPassword.length>128)throw fail(400,'invalid_credentials');
-        activeAuth++;
-        try{
+        return await authSlot(async()=>{
           const current=await db.userById(user.id);
           if(!current||!await verifyPassword(data.currentPassword,current.password_hash))throw fail(401,'invalid_credentials');
           try{await db.updateUser(user.id,{email,displayName,passwordHash:password?await passwordHash(password):null},hashToken(token));}
           catch(error){if(error.code==='ER_DUP_ENTRY')throw fail(409,'email_exists');throw error;}
           return send(200,{user:publicUser({...current,email,display_name:displayName??current.display_name})});
-        }finally{activeAuth--;}
+        });
       }
       if(pathname==='/api/auth/logout'&&req.method==='POST'){
         await db.logout(hashToken(token));
@@ -200,14 +217,13 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
         const handle=usernamePattern.test(q)||(q.startsWith('user-')&&uuid.test(q.slice(5)));
         const email=/^[^@\s]+@[^@\s]+$/.test(q);
         if(q.length>254||(!handle&&!email))return send(200,{people:[]});
-        const now=Date.now(),key='directory:'+user.id,entry=attempts.get(key);
-        if(!entry||entry.until<now)attempts.set(key,{count:1,until:now+60000});
-        else if(++entry.count>30)throw fail(429,'rate_limit');
+        limit('directory:'+user.id,30,60000);
         return send(200,{people:await db.findPeople(user.id,q)});
       }
       if(pathname==='/api/project-invitations'&&req.method==='POST'){
         const data=await body(req);
         if(typeof data?.projectId!=='string'||data.projectId.length>100||!uuid.test(data?.recipient||''))throw fail(400,'invalid_invitation');
+        limit('invite:'+user.id,30,3600000);
         await db.invite(user.id,data.projectId,data.recipient);
         return send(200,{ok:true});
       }
@@ -238,6 +254,6 @@ export function createApi({db,origin,origins=[],secure,cookieDomain=''}){
         return send(200,typeof result==='number'?{revision:result}:result);
       }
       throw fail(404,'not_found');
-    }catch(error){if(!error.status)console.error('API failed',error.code||error.name);send(error.status||503,{error:error.status?error.code:'unavailable'});}
+    }catch(error){if(!error.status)console.error('API failed',error.code||error.name);if(error.retry)res.setHeader('Retry-After',String(error.retry));send(error.status||503,{error:error.status?error.code:'unavailable'});}
   };
 }

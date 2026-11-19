@@ -18,6 +18,9 @@ const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','same-origin');
+  // Images stay open to https: Markdown notes may embed external pictures.
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  if(production)res.setHeader('Strict-Transport-Security','max-age=31536000');
   try {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if(pathname.startsWith('/api/'))return await api(req,res,pathname);
