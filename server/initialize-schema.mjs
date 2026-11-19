@@ -6,7 +6,7 @@ export async function initializeSchema(pool) {
   try{
     await pool.query('SELECT display_name FROM users LIMIT 0');
   }catch(error){
-    if(error.code==='ER_BAD_FIELD_ERROR')throw Object.assign(new Error('Database migration required: ask the database administrator to apply server/migrations/001-display-name.sql before deploying. See DATABASE.md.'),{code:'MIGRATION_REQUIRED'});
+    if(error.code==='ER_BAD_FIELD_ERROR')throw Object.assign(new Error('Database migration required: ask the database administrator to apply server/migrations/001-display-name.sql before deploying.'),{code:'MIGRATION_REQUIRED'});
     throw error;
   }
 }
