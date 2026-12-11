@@ -1,9 +1,9 @@
 # Lilaxy
 
-![version](https://img.shields.io/badge/version-1.3.5-blue)
-![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
-![pnpm](https://img.shields.io/badge/pnpm-11.25.0-F69220?logo=pnpm&logoColor=white)
-![MariaDB](https://img.shields.io/badge/MariaDB-10.6%2B-003545?logo=mariadb&logoColor=white)
+![version](https://img.shields.io/badge/version-1.3.5-blue?style=flat-square)
+![Node.js](https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-11.25.0-F69220?style=flat-square&logo=pnpm&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-10.6%2B-003545?style=flat-square&logo=mariadb&logoColor=white)
 
 A personal space for your projects: a canvas with cards and connections, kanban boards, versions and release notes, notes, a calendar with shifts, and shared projects. The interface is available in Russian, Ukrainian and English.
 
