@@ -6,30 +6,30 @@
 ![pnpm](https://img.shields.io/badge/pnpm-11.25.0-F69220?logo=pnpm&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-10.6%2B-003545?logo=mariadb&logoColor=white)
 
-Личное пространство для проектов: холст с карточками и связями, канбан-доски, версии и отчёты о выпусках, заметки, календарь и смены, совместные проекты. Интерфейс на ru, uk и en.
+A personal space for your projects: a canvas with cards and connections, kanban boards, versions and release notes, notes, a calendar with shifts, and shared projects. The interface is available in Russian, Ukrainian and English.
 
-## Запуск
+## Getting started
 
-Нужны Node.js 24, pnpm 11.25.0 и MariaDB 10.6+.
+Requires Node.js 24, pnpm 11.25.0 and MariaDB 10.6+.
 
 ```sh
-cp .env.example .env               # укажите DB_PASSWORD
+cp .env.example .env               # set DB_PASSWORD
 pnpm install --frozen-lockfile
 node --env-file=.env server.mjs    # http://localhost:4173
 pnpm test
 ```
 
-Сервер, домен, nginx, HTTPS и автодеплой — в [deploy/README.md](deploy/README.md).
+Server, domain, nginx, HTTPS and automatic deployment are covered in [deploy/README.md](deploy/README.md).
 
-## Миграции
+## Migrations
 
-`server/schema.sql` только создаёт отсутствующие таблицы; у пользователя приложения нет права `ALTER`. Изменения существующих таблиц применяет администратор БД вручную перед обновлением:
+`server/schema.sql` only creates missing tables; the application's database user has no `ALTER` privilege. Changes to existing tables are applied manually by the database administrator before an update:
 
 - [001-display-name.sql](server/migrations/001-display-name.sql)
 
-## Устройство
+## Project structure
 
-- `dist/` — исходники браузерного приложения (ES-модули без сборки). Исключение — `dist/markdown-editor.js`: собирается из `src/` командой `pnpm run build:editor`.
-- `server/` — HTTP-сервер на `node:http`, API, сессии, работа с MariaDB.
-- Данные хранятся в MariaDB как JSON-пространство на аккаунт; общие проекты синхронизируются с проверкой ревизий. Резервные копии — экспорт/импорт JSON в настройках аккаунта.
-- Push в `main` запускает тесты и деплой (`.github/workflows/deploy.yml`).
+- `dist/` — source of the browser app (ES modules, no build step). The one exception is `dist/markdown-editor.js`, which is built from `src/` with `pnpm run build:editor`.
+- `server/` — HTTP server on `node:http`: API, sessions and MariaDB access.
+- Data is stored in MariaDB as one JSON workspace per account; shared projects are synchronized with revision checks. Backups are JSON export/import in the account settings.
+- A push to `main` runs the tests and deploys (`.github/workflows/deploy.yml`).
