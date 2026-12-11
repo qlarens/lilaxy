@@ -1,3 +1,5 @@
+![Lilaxy — your projects, connected: canvas, kanban boards, releases, notes and calendar in one workspace](docs/banner.png)
+
 # Lilaxy
 
 ![version](https://img.shields.io/badge/version-1.3.5-blue?style=flat-square)
@@ -17,8 +19,6 @@ pnpm install --frozen-lockfile
 node --env-file=.env server.mjs    # http://localhost:4173
 pnpm test
 ```
-
-Server, domain, nginx, HTTPS and automatic deployment are covered in [deploy/README.md](deploy/README.md).
 
 ## Migrations
 
