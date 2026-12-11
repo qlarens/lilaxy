@@ -1,6 +1,5 @@
 # Lilaxy
 
-[![Test and deploy](https://github.com/qlarens/lilaxy/actions/workflows/deploy.yml/badge.svg)](https://github.com/qlarens/lilaxy/actions/workflows/deploy.yml)
 ![version](https://img.shields.io/badge/version-1.3.5-blue)
 ![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-11.25.0-F69220?logo=pnpm&logoColor=white)
