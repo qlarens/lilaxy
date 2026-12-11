@@ -20,8 +20,6 @@ node --env-file=.env server.mjs    # http://localhost:4173
 pnpm test
 ```
 
-Server, domain, nginx, HTTPS and automatic deployment are covered in [deploy/README.md](deploy/README.md).
-
 ## Migrations
 
 `server/schema.sql` only creates missing tables; the application's database user has no `ALTER` privilege. Changes to existing tables are applied manually by the database administrator before an update:
