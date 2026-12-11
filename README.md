@@ -1,3 +1,5 @@
+![Lilaxy — your projects, connected: canvas, kanban boards, releases, notes and calendar in one workspace](docs/banner.png)
+
 # Lilaxy
 
 ![version](https://img.shields.io/badge/version-1.3.5-blue?style=flat-square)
